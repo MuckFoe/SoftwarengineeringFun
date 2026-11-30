@@ -11,7 +11,7 @@ import {
 import { Link, useParams } from "react-router";
 import type { ChatMessage } from "../api/types";
 import { useMe } from "../auth/useMe";
-import { apiPath } from "../base";
+import { apiPath, BASE } from "../base";
 import { type SendResult, useChat } from "../chat/useChat";
 import { ChatPane } from "../components/ChatPane";
 import { PresenceList } from "../components/PresenceList";
@@ -22,6 +22,7 @@ import { Button } from "../ui/Button";
 import { EmptyState } from "../ui/EmptyState";
 import { Hud } from "../ui/Hud";
 import { InlineMessage } from "../ui/InlineMessage";
+import { CopyInviteButton } from "../ui/InviteLink";
 import { Inspector } from "../ui/Panels";
 import { Sidebar, SidebarSection } from "../ui/Sidebar";
 import { TextField } from "../ui/TextField";
@@ -458,6 +459,11 @@ function SessionView({
   banner,
   toolbarEnd,
 }: SessionViewProps) {
+  const { invite = "" } = useParams();
+  const inviteLink = new URL(
+    `${BASE}learn/s/${encodeURIComponent(invite)}`,
+    window.location.origin,
+  ).toString();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const viewed = state.steps.find((s) => s.position === state.viewing);
   // Looking back, a completed session and a stale one submit nothing (FR-15, FR-26, FR-27).
@@ -477,7 +483,7 @@ function SessionView({
         </Sidebar>
       }
       toolbar={
-        <AppHeader label="Learning session">
+        <AppHeader label="Learning session" actions={<CopyInviteButton link={inviteLink} />}>
           <Button
             variant="plain"
             icon="sidebar"

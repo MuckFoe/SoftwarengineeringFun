@@ -204,6 +204,13 @@ afterEach(() => {
   localStorage.clear();
 });
 
+/** The host-away banner, among the page's other status regions (the copied confirmation). */
+function awayBanner(): HTMLElement {
+  const found = screen.getAllByRole("status").filter((el) => /away/.test(el.textContent ?? ""));
+  expect(found).toHaveLength(1);
+  return found[0] as HTMLElement;
+}
+
 describe("PresentSessionWindow: joining (FR-9)", () => {
   it("asks for a name, refuses 31 characters, and connects with the trimmed name", async () => {
     stubServer();
@@ -365,7 +372,7 @@ describe("PresentSessionWindow: following and hosting", () => {
       host: { id: ANA.id, name: "Ana", away: true },
       reason: "away",
     });
-    expect(screen.getByRole("status").textContent).toMatch(/Ana.*away/);
+    expect(awayBanner().textContent).toMatch(/Ana.*away/);
 
     socket.receive({
       type: "host",
@@ -425,14 +432,14 @@ describe("PresentSessionWindow: following and hosting", () => {
       host: { id: ANA.id, name: "Ana", away: true, signed_in: true },
       reason: "away",
     });
-    expect(screen.getByRole("status").querySelector("[data-signed-in]")).not.toBeNull();
+    expect(awayBanner().querySelector("[data-signed-in]")).not.toBeNull();
 
     socket.receive({
       type: "host",
       host: { id: CLEO.id, name: "Cleo", away: true, signed_in: false },
       reason: "handover",
     });
-    expect(screen.getByRole("status").querySelector("[data-signed-in]")).toBeNull();
+    expect(awayBanner().querySelector("[data-signed-in]")).toBeNull();
     const list = screen.getByRole("list", { name: "Participants" });
     expect(list.querySelector("[data-signed-in]")).toBeNull();
   });
@@ -542,6 +549,23 @@ describe("PresentSessionWindow: stale (FR-31)", () => {
 
     socket.closeWith(4410);
     expect(await screen.findByText(/gone stale/i)).toBeTruthy();
+  });
+});
+
+describe("PresentSessionWindow: invite link (FR-8, AC-8)", () => {
+  it("offers Copy invite link in the header and copies this session's link", async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("navigator", { platform: navigator.platform, clipboard: { writeText } });
+    stubServer();
+    await joined(BEN);
+
+    const toolbar = screen.getByRole("toolbar", { name: "Presentation session" });
+    fireEvent.click(within(toolbar).getByRole("button", { name: "Copy invite link" }));
+
+    await waitFor(() =>
+      expect(within(toolbar).getByRole("button", { name: "Copied" })).toBeTruthy(),
+    );
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/present/s/abc`);
   });
 });
 

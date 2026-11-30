@@ -22,7 +22,7 @@ Part of the constitution (`memory/constitution.md`, rule 10). Binds every `spec.
 
 ## C. Always on every UI change
 
-13. **Responsive.** Works from 1024 px up, and at narrow width (≈390 px): tiles reflow with `repeat(auto-fill, minmax(min(100%, 16rem), 1fr))`, no horizontal overflow, dock icons only with accessible names. Content is never covered by the dock (`--dock-height`, safe-area inset); full-height layouts use `100dvh` minus header and dock.
+13. **Responsive.** Works from 1024 px up, without horizontal overflow; phone widths (≈390 px) are not a use case and need no layout or tests. Tiles reflow with `repeat(auto-fill, minmax(min(100%, 16rem), 1fr))`; dock icons have accessible names. Content is never covered by the dock (`--dock-height`, safe-area inset); full-height layouts use `100dvh` minus header and dock. (Amended 2026-11-30: phone width dropped.)
 14. **Light and dark.** Both schemes work, following the system until the user chooses (016 FR-10). Contrast passes (`contrast.test.ts`).
 15. **Reduced motion.** Under `prefers-reduced-motion: reduce` every animation and transition is off (token level: `--motion-*: 0s`). No pulsing, no sweep.
 16. **Accessibility.** Everything is operable by keyboard in reading order with a visible focus ring; interactive elements have accessible names that carry their state (for example "title, hosted by host, Live, 2 people"); purely decorative or preview content is `aria-hidden` and not focusable; live changes are announced politely and only when the value changes. Menus and overlays: arrow keys, Enter, Escape, focus returned.
@@ -32,8 +32,8 @@ Part of the constitution (`memory/constitution.md`, rule 10). Binds every `spec.
 ## D. Tests and checks for every UI task
 
 19. **Component tests** cover each acceptance criterion: role and name queries (not class names), keyboard activation, empty and error states.
-20. **Look checks.** A new or changed screen is added to the look matrix in `e2e/audi/matrix.ts` and runs through `e2e/audi/checks.ts` in light and dark at the listed widths (plus narrow where it shows the dock), including reduced motion.
-21. **E2E** for any flow the user takes through the new UI, with keyboard-only and narrow-viewport paths where the task changes layout or interaction.
+20. **Look checks.** A new or changed screen is added to the look matrix in `e2e/audi/matrix.ts` and runs through `e2e/audi/checks.ts` in light and dark at the listed widths from 1024 px up, including reduced motion.
+21. **E2E** for any flow the user takes through the new UI, with keyboard-only paths where the task changes layout or interaction.
 22. **Per-task gate.** Constitution rule 2 and 8 apply (`scripts/check.sh`: lint, `tsc`, tokens, no-Apple-assets, tests), plus a visual look at the real app (`/run`) for any visible change before the task is ticked.
 
 ## E. Spec checklist (copy into every UI-touching spec's review)
@@ -43,5 +43,5 @@ Part of the constitution (`memory/constitution.md`, rule 10). Binds every `spec.
 - [ ] Guest and invitee view defined
 - [ ] Tokens only; new tokens in light, dark and Keycloak theme
 - [ ] Primitives reused; new ones justified
-- [ ] Narrow, dark, reduced-motion, keyboard and screen-reader behaviour stated
+- [ ] Dark, reduced-motion, keyboard and screen-reader behaviour stated
 - [ ] Look matrix entry and E2E tasks present

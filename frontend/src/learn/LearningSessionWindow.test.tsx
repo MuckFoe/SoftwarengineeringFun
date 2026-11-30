@@ -497,6 +497,23 @@ describe("LearningSessionWindow: joined (FR-9, FR-10, FR-15)", () => {
   });
 });
 
+describe("LearningSessionWindow: invite link (FR-7)", () => {
+  it("offers Copy invite link in the header and copies this session's link", async () => {
+    const writeText = vi.fn(async () => {});
+    vi.stubGlobal("navigator", { platform: navigator.platform, clipboard: { writeText } });
+    stubServer();
+    await joinWith(activeRecord());
+
+    const toolbar = screen.getByRole("toolbar", { name: "Learning session" });
+    fireEvent.click(within(toolbar).getByRole("button", { name: "Copy invite link" }));
+
+    await waitFor(() =>
+      expect(within(toolbar).getByRole("button", { name: "Copied" })).toBeTruthy(),
+    );
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/learn/s/abc`);
+  });
+});
+
 describe("LearningSessionWindow: completed and stale (FR-24, FR-26, FR-27)", () => {
   it("AC-25: a completed session shows every step passed, the summary, and nothing submits", async () => {
     stubServer({ state: { status: 200, body: { state: "completed" } } });

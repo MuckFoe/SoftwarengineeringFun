@@ -14,6 +14,7 @@ import {
 import { Link, useParams } from "react-router";
 import type { ChatMessage } from "../api/types";
 import { useMe } from "../auth/useMe";
+import { BASE } from "../base";
 import { type SendResult, useChat } from "../chat/useChat";
 import { ChatPane } from "../components/ChatPane";
 import { NotFound } from "../pages/NotFound";
@@ -24,6 +25,7 @@ import { EmptyState } from "../ui/EmptyState";
 import { Hud } from "../ui/Hud";
 import { SignedInMark } from "../ui/Icon";
 import { InlineMessage } from "../ui/InlineMessage";
+import { CopyInviteButton } from "../ui/InviteLink";
 import { Inspector } from "../ui/Panels";
 import { Popover } from "../ui/Popover";
 import { TextField } from "../ui/TextField";
@@ -641,6 +643,10 @@ const noop = () => {};
 /** The session window: frame in the main area, controls in the toolbar, people and chat on the right. */
 function SessionView(props: SessionViewProps) {
   const { invite, title, kind, slideCount, place, available, participants, host, youId } = props;
+  const inviteLink = new URL(
+    `${BASE}present/s/${encodeURIComponent(invite)}`,
+    window.location.origin,
+  ).toString();
   const { lead, stale, drawing, onStep = noop, onHandOver = noop } = props;
   // The frame loads once at the place shown when it first appears; later places go over the bridge.
   const [src] = useState(() => frameUrl(invite, place.slide));
@@ -651,7 +657,7 @@ function SessionView(props: SessionViewProps) {
   return (
     <Window
       toolbar={
-        <AppHeader label="Presentation session">
+        <AppHeader label="Presentation session" actions={<CopyInviteButton link={inviteLink} />}>
           <h1 className={styles.title}>{title}</h1>
           {kind === "slides" && (
             <div className={styles.stepper}>
