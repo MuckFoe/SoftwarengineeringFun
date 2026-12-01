@@ -20,6 +20,11 @@
   overflow-wrap: anywhere;
 }
 
+.session {
+  display: block;
+  color: var(--form-caption);
+}
+
 .when {
   color: var(--form-caption);
   white-space: nowrap;

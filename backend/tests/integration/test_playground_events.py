@@ -139,6 +139,8 @@ async def test_ac21_an_admin_reads_every_sessions_events_newest_first(
             "kind": "typing_lapsed",
             "detail": {"participant": "Cem"},
             "session_id": str(b.id),
+            "session_host": None,
+            "session_started_at": None,
         },
         {
             "id": first.id,
@@ -147,6 +149,8 @@ async def test_ac21_an_admin_reads_every_sessions_events_newest_first(
             "kind": "connected",
             "detail": {},
             "session_id": str(a.id),
+            "session_host": None,
+            "session_started_at": None,
         },
     ]
     # Whoever the admin is, in the sessions or not.
@@ -336,6 +340,11 @@ async def test_ac21_every_event_has_actor_and_time_and_nothing_typed_or_printed(
         (e["kind"], e["actor_name"], e["detail"], datetime.fromisoformat(e["at"])) for e in events
     ] == wanted
     assert {e["session_id"] for e in events} == {str(session.id)}
+    # The session is gone by now; what it was is still said.
+    created = next(e for e in events if e["kind"] == "session_created")
+    assert {(e["session_host"], e["session_started_at"]) for e in events} == {
+        (created["actor_name"], created["at"])
+    }
     assert {e["kind"] for e in events} == repo.EVENT_DETAIL.keys()
     rows = await conn.fetch("select e::text as row from playground_event e")
     assert len(rows) == len(wanted)

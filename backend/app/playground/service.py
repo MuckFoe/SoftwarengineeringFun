@@ -438,6 +438,9 @@ class Joined:
 class OwnerInfo:
     title: str
     invite_id: str
+    # All playground sessions have one title; these tell them apart.
+    host_name: str | None = None
+    last_active_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -919,13 +922,20 @@ class Playground:
                 live.broadcast({"type": "invite_replaced", "invite_id": new})
         return new
 
-    async def owner_info(self, conn: asyncpg.Connection) -> dict[str, str] | None:
+    async def owner_info(self, conn: asyncpg.Connection) -> dict[str, str | None] | None:
         """What owns the machine, for admins; None if nothing does."""
         owner = self.owner
         info = None if owner is None else await owner.info(conn)
         if owner is None or info is None:
             return None
-        return {"kind": owner.kind, "title": info.title, "invite_id": info.invite_id}
+        active = info.last_active_at
+        return {
+            "kind": owner.kind,
+            "title": info.title,
+            "invite_id": info.invite_id,
+            "host_name": info.host_name,
+            "last_active_at": None if active is None else active.isoformat(),
+        }
 
     async def connect(
         self, pool: asyncpg.Pool, invite: str, account: Account, *, take_over: bool
@@ -1439,7 +1449,9 @@ async def _record(
 
 async def _session_info(conn: asyncpg.Connection, session_id: uuid.UUID) -> OwnerInfo | None:
     session = await repo.get_session(conn, session_id)
-    return None if session is None else OwnerInfo(session.title, session.invite_id)
+    if session is None:
+        return None
+    return OwnerInfo(session.title, session.invite_id, session.host_name, session.last_active_at)
 
 
 async def _by_token(

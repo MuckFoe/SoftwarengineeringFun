@@ -123,6 +123,7 @@ async def test_ac1_an_admin_gets_a_session_with_an_invite_link(
             "invite_id": invite,
             "title": "Docker playground",
             "host_name": me["name"],
+            "last_active_at": session.last_active_at.isoformat().replace("+00:00", "Z"),
             "live": False,
             "participants": 0,
             "stale": False,

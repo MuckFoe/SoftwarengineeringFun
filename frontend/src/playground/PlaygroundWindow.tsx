@@ -19,6 +19,7 @@ import {
   listSessions,
   type PlaygroundResult,
 } from "./playgroundApi";
+import { localTime } from "./playgroundTime";
 import type { PlaygroundSessionSummary, PlaygroundStatus } from "./playgroundTypes";
 
 /** The machine comes and goes on its own (FR-20), so what the page says about it is re-read. */
@@ -62,7 +63,8 @@ function machineNotice(status: PlaygroundStatus | null): {
     };
   if (machine === "connecting")
     return { tone: "info", text: "Connecting to the playground machine…" };
-  const name = owner.kind === "presentation" ? `${owner.title} (presentation)` : owner.title;
+  const title = owner.kind === "presentation" ? `${owner.title} (presentation)` : owner.title;
+  const name = owner.host_name ? `${title}, hosted by ${owner.host_name},` : title;
   return { tone: "info", text: `${name} is connected to the playground machine.` };
 }
 
@@ -75,6 +77,7 @@ const linkName = (s: PlaygroundSessionSummary) =>
     ...(s.live ? ["Live", people(s.participants)] : ["idle"]),
     ...(s.connected ? ["connected to the machine"] : []),
     ...(s.stale ? ["stale"] : []),
+    `last active ${localTime(s.last_active_at)}`,
   ].join(", ");
 
 /**
@@ -190,6 +193,7 @@ function SessionTable({ sessions }: { sessions: PlaygroundSessionSummary[] }) {
         <tr>
           <th scope="col">Session</th>
           <th scope="col">Host</th>
+          <th scope="col">Last activity</th>
           <th scope="col">State</th>
         </tr>
       </thead>
@@ -206,6 +210,9 @@ function SessionTable({ sessions }: { sessions: PlaygroundSessionSummary[] }) {
               </Link>
             </th>
             <td className={styles.host}>{s.host_name}</td>
+            <td className={styles.active}>
+              <time dateTime={s.last_active_at}>{localTime(s.last_active_at)}</time>
+            </td>
             <td>
               <div className={styles.state}>
                 {s.live ? (

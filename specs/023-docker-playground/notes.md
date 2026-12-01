@@ -7,10 +7,10 @@ All 50 tasks implemented in parallel and ticked after one batched run (as in spe
 ### To decide at validation
 
 1. **Hub proxy: fixed 2026-12-01** (hub repo 9d95481, reloaded and checked on the public address: encoded dot segments under `/collab/` get the view's sandboxed 403; sign-in and app answer). plan.md's "the hub's proxy needs no change" was wrong and still says so.
-2. **AC-15:** a view URL works for whoever holds it (plan: token, not cookie).
-3. **AC-27:** after the user's own click a container page can write the clipboard (`execCommand`); nothing known blocks it. Kept as `test.fail` in `playground-isolation.spec.ts`.
-4. **AC-16:** WebRTC packets from the typist's browser can reach home addresses, without sign-in data; a page opened in its own tab can navigate that tab. The published-port list is not proof against a machine a typist tampered with (NFR-1).
-5. **AC-6, FR-21, list:** all sessions are titled "Docker playground"; busy dialog, list and event record cannot tell two apart (host name / last-active date would).
+2. **AC-15: accepted 2026-12-01.** A view URL works for whoever holds it; FR-15 and AC-15 say so now.
+3. **AC-27, clipboard on the user's own click: accepted 2026-12-01** (NFR-3). Stays as `test.fail` in `playground-isolation.spec.ts`.
+4. **AC-16, WebRTC: accepted 2026-12-01** (FR-16). Also: a page opened in its own tab can navigate that tab; the published-port list is not proof against a machine a typist tampered with (NFR-1).
+5. **Session naming: done 2026-12-01** (task 51, AC-33): host and last activity in list, busy dialog and status; host and start in the event record.
 6. **FR-22:** no "home changed" push exists (dropped with 017); home polls every 5 s. A guest with several stored tokens may not see the tile.
 7. **FR-21:** "System" is not a reserved name.
 8. An admin whose sign-in expires (1 h default) becomes a watcher mid-session.

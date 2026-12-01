@@ -497,3 +497,15 @@ async def list_events(
         limit,
     )
     return [_event(r) for r in rows]
+
+
+async def session_starts(
+    conn: asyncpg.Connection, session_ids: set[uuid.UUID]
+) -> dict[uuid.UUID, Event]:
+    """The `session_created` event of each session that has one; it outlives the session."""
+    rows = await conn.fetch(
+        """select id, session_id, at, actor_name, actor_account_id, kind, detail
+           from playground_event where kind = 'session_created' and session_id = any($1)""",
+        list(session_ids),
+    )
+    return {r["session_id"]: _event(r) for r in rows}

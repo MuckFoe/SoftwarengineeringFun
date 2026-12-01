@@ -34,6 +34,9 @@ export interface MachineOwner {
   kind: "playground" | "presentation";
   title: string;
   invite_id: string;
+  /** Every playground session has the same title; these tell them apart. */
+  host_name: string | null;
+  last_active_at: string | null;
 }
 
 export interface PlaygroundParticipant {
@@ -82,6 +85,8 @@ export interface PlaygroundSessionSummary {
   invite_id: string;
   title: string;
   host_name: string;
+  /** ISO-8601 UTC. */
+  last_active_at: string;
   live: boolean;
   participants: number;
   stale: boolean;
@@ -126,6 +131,9 @@ export interface PlaygroundEvent {
   /** Names and numbers only, never terminal text (FR-21). */
   detail: Record<string, unknown>;
   session_id: string;
+  /** Of the session, deleted or not; null when its start was not recorded. */
+  session_host: string | null;
+  session_started_at: string | null;
 }
 
 export type PlaygroundErrorCode =

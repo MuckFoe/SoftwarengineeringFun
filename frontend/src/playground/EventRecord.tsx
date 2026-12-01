@@ -5,6 +5,7 @@ import { InlineMessage } from "../ui/InlineMessage";
 import { ListItem } from "../ui/ListItem";
 import styles from "./EventRecord.module.css";
 import { isPlaygroundError, listEvents } from "./playgroundApi";
+import { localTime } from "./playgroundTime";
 import type { PlaygroundEvent, PlaygroundEventKind } from "./playgroundTypes";
 
 const PAGE = 50;
@@ -73,10 +74,14 @@ function Sentence({ event }: { event: PlaygroundEvent }) {
   );
 }
 
-function localTime(iso: string): string {
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return iso;
-  return at.toLocaleString([], { dateStyle: "medium", timeStyle: "medium" });
+/** Which session it was; all have the same title. */
+function SessionName({ event }: { event: PlaygroundEvent }) {
+  if (!event.session_host || !event.session_started_at) return null;
+  return (
+    <span className={styles.session}>
+      <bdi>{event.session_host}</bdi>'s session, started {localTime(event.session_started_at)}
+    </span>
+  );
 }
 
 async function readPage(before?: number): Promise<PlaygroundEvent[] | null> {
@@ -171,10 +176,10 @@ export function EventRecord() {
         {events.map((event) => (
           <ListItem key={event.id}>
             <span className={styles.what}>
-              <Sentence event={event} />
+              <Sentence event={event} /> <SessionName event={event} />
             </span>{" "}
             <time className={styles.when} dateTime={event.at}>
-              {localTime(event.at)}
+              {localTime(event.at, "medium")}
             </time>
           </ListItem>
         ))}

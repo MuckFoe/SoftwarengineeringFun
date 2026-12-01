@@ -199,6 +199,13 @@ describe("AC-6, AC-19: connect and disconnect", () => {
   const OFF = as("admin", { connected: false, machine: "down" });
   const busy = (owner: unknown) => () => json({ code: "machine_busy", owner }, 409);
   const PRESENTATION = { kind: "presentation", title: "Docker basics", invite_id: "x" };
+  const HOSTED = {
+    kind: "playground",
+    title: "Docker playground",
+    invite_id: "y",
+    host_name: "Ada",
+    last_active_at: "2026-12-01T09:20:00Z",
+  };
 
   it("connects without taking over", async () => {
     const { notice } = setup(OFF);
@@ -216,6 +223,7 @@ describe("AC-6, AC-19: connect and disconnect", () => {
   it.each([
     [PRESENTATION, /presentation “Docker basics”/],
     [{ ...PRESENTATION, kind: "playground", title: "Docker playground" }, /“Docker playground”/],
+    [HOSTED, /“Docker playground”, hosted by Ada, last active .*2026/],
     [null, /another session/i],
   ])("names the session that has the machine: %o", async (owner, name) => {
     answer = busy(owner);

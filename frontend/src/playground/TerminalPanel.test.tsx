@@ -117,8 +117,11 @@ describe("output (FR-9, AC-9)", () => {
     const { send } = await setup();
     await send("old text");
     await send("new text", "snapshot");
-    expect(shown()).toContain("new text");
-    expect(shown()).not.toContain("old text");
+    // Rows are repainted in a later frame.
+    await vi.waitFor(() => {
+      expect(shown()).toContain("new text");
+      expect(shown()).not.toContain("old text");
+    });
   });
 
   it("keeps frames that arrive before the terminal has loaded, and stops listening when closed", async () => {

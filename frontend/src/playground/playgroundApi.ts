@@ -27,10 +27,16 @@ type Fields = Record<string, unknown>;
 const fields = (v: unknown): Fields => (typeof v === "object" && v !== null ? (v as Fields) : {});
 
 function toOwner(v: unknown): MachineOwner | null {
-  const { kind, title, invite_id } = fields(v);
+  const { kind, title, invite_id, host_name, last_active_at } = fields(v);
   if (kind !== "playground" && kind !== "presentation") return null;
   if (typeof title !== "string" || typeof invite_id !== "string") return null;
-  return { kind, title, invite_id };
+  return {
+    kind,
+    title,
+    invite_id,
+    host_name: typeof host_name === "string" ? host_name : null,
+    last_active_at: typeof last_active_at === "string" ? last_active_at : null,
+  };
 }
 
 function toError(status: number, body: unknown): PlaygroundError {

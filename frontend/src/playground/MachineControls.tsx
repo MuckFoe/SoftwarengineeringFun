@@ -17,6 +17,7 @@ import {
   restoreSamples,
 } from "./playgroundApi";
 import { isAdmin, isTypist, type PlaygroundState } from "./playgroundState";
+import { localTime } from "./playgroundTime";
 import type { MachineOwner, PlaygroundError, ResetResult } from "./playgroundTypes";
 
 export interface Notice {
@@ -122,9 +123,13 @@ function failureText(action: Action, error: PlaygroundError["error"]): string {
 
 function ownerText(owner: MachineOwner | null): string {
   if (!owner) return "Another session";
-  return owner.kind === "presentation"
-    ? `The presentation “${owner.title}”`
-    : `The playground session “${owner.title}”`;
+  const kind = owner.kind === "presentation" ? "presentation" : "playground session";
+  const details = [
+    ...(owner.host_name ? [`hosted by ${owner.host_name}`] : []),
+    ...(owner.last_active_at ? [`last active ${localTime(owner.last_active_at)}`] : []),
+  ];
+  const name = `The ${kind} “${owner.title}”`;
+  return details.length > 0 ? `${name}, ${details.join(", ")},` : name;
 }
 
 function resetNotice({ left }: ResetResult): Notice {

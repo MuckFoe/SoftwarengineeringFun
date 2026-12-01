@@ -12,7 +12,7 @@ browser ── WebSocket (control + terminal bytes) ──┐
                                                      sshd, user in group docker
 ```
 
-**One SSH connection** from `api` to the machine carries everything (NFR-7, NFR-2): terminals are PTY channels, Docker queries and the reset are exec channels, samples go over SFTP, and web pages go through direct-tcpip forwards. Nothing is installed on the machine beyond Docker and an SSH server, and nothing on it needs to be published to the internet. No network change (NFR-1). The hub's proxy needs no change.
+**One SSH connection** from `api` to the machine carries everything (NFR-7, NFR-2): terminals are PTY channels, Docker queries and the reset are exec channels, samples go over SFTP, and web pages go through direct-tcpip forwards. Nothing is installed on the machine beyond Docker and an SSH server, and nothing on it needs to be published to the internet. No network change (NFR-1). The hub's proxy needs one rule (amended 2026-12-01): no dot segments, however encoded, in paths under `/collab/`; see the RUNBOOK.
 
 **State lives in the api process** (terminals, grants, view tokens, the connected session). `api` runs as one process. An api restart or deploy closes terminals and turns every non-admin into a watcher, which is the safe direction (FR-7); containers keep running.
 
@@ -97,9 +97,9 @@ Configuration from the environment, passed through both compose files: `PLAYGROU
 
 | Route | Who | Result |
 |---|---|---|
-| `GET /status` | admin | `{configured, machine: "down"\|"connecting"\|"up", owner: {kind, title, invite_id}\|null}` |
+| `GET /status` | admin | `{configured, machine: "down"\|"connecting"\|"up", owner: {kind, title, invite_id, host_name, last_active_at}\|null}` |
 | `POST /sessions` | admin | 201 `{invite_id}` |
-| `GET /sessions` | admin | `[{invite_id, title, host_name, live, participants, stale, connected}]` |
+| `GET /sessions` | admin | `[{invite_id, title, host_name, last_active_at, live, participants, stale, connected}]` |
 | `GET /sessions/{invite}` | anyone with the link | `{title, host_name, stale, can_reactivate, connected}`; 404; 410 `session_deleted` |
 | `GET /sessions/{invite}/chat`, `DELETE …/chat/{id}`, `POST …/reactivate`, `DELETE /sessions/{invite}` | as existing sessions | as existing sessions |
 | `POST /sessions/{invite}/connect` body `{take_over: bool}` | admin in session | 200; 409 `{code:"machine_busy", owner}`; 409 `session_stale`; 503 `not_configured` |
@@ -107,7 +107,7 @@ Configuration from the environment, passed through both compose files: `PLAYGROU
 | `POST /sessions/{invite}/reset` | admin in session | 200 `{left: {containers, images, volumes, networks}}`; 409 `not_connected` |
 | `POST /sessions/{invite}/samples/restore` | typist (participant token or account) | 200 |
 | `POST /sessions/{invite}/invite` | admin in session | 200 `{invite_id}` |
-| `GET /events?before=<id>&limit=50` | admin | `[{id, at, actor_name, kind, detail, session_id}]` |
+| `GET /events?before=<id>&limit=50` | admin | `[{id, at, actor_name, kind, detail, session_id, session_host, session_started_at}]` (the last two from the session's `session_created` event, which outlives it; null without one) |
 | `ANY /view/{token}/{path}` and WebSocket on it | token | proxied; 403 `revoked` |
 
 State-changing routes use the app's existing protection against cross-site requests. 403 for a wrong role, never a silent no-op.

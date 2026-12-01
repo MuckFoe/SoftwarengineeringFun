@@ -26,6 +26,7 @@ Choices made here, to review:
 | 10 | 37, 38, 39 — all `[P]` | Home, profile and event record read the finished lifecycle. |
 | 11 | 40, 41, 42, 43, 44 — all `[P]` | Their screens, plus two sweeps over the finished backend. |
 | 12 | 45, 46, 47, 48, 49, 50 — all `[P]` | Checks against the finished feature. The E2E tasks share one machine and one kept stack: take the Playwright lock. |
+| 13 | 51 | Amendment of 2026-12-01, after everything else. |
 
 ## Checklist
 
@@ -79,6 +80,7 @@ Choices made here, to review:
 - [x] **48** — `[P]` E2E: echo latency under flood
 - [x] **49** — `[P]` E2E: look matrix, keyboard, accessibility, home and dock
 - [x] **50** — `[P]` Real hub check and RUNBOOK
+- [x] **51** — Tell sessions apart: host, last activity and start
 
 ## Tasks
 
@@ -602,6 +604,17 @@ Choices made here, to review:
   - *AC-29* the checklist is complete; *AC-31 — one machine and one connected session are all it configures.*
   - The test runs the script against `playground-machine`: passes, and fails with a wrong host key; it prints no key.
 
+### 51. Tell sessions apart: host, last activity and start
+
+- **Plan:** Contracts — HTTP (amended 2026-12-01). **Spec:** FR-6, FR-21, FR-24.
+- **Files:** `backend/app/playground/service.py`, `routes.py`, `repo.py`; `frontend/src/playground/PlaygroundWindow.tsx`, `MachineControls.tsx`, `EventRecord.tsx`, `playgroundTime.ts`; their tests
+- **Depends on:** 30, 42
+- **Do:** Owner and list carry host and last activity; each event carries its session's host and start, also after deletion.
+- **Acceptance:**
+  - *AC-6* the busy dialog names A with its host and last activity.
+  - *AC-21* each event says whose session it was and when it started.
+  - *AC-33 — Given two sessions of one host, when an admin reads the list, then each shows its host and last activity.*
+
 ## Criteria covered
 
 | AC | Tasks | AC | Tasks | AC | Tasks | AC | Tasks |
@@ -610,7 +623,8 @@ Choices made here, to review:
 | 2 | 20, 27 | 10 | 14, 15, 19, 32 | 18 | 30, 35 | 26 | 4, 50 |
 | 3 | 2, 17, 28, 45 | 11 | 5, 24, 32, 45 | 19 | 14, 23, 30, 32, 34, 45 | 27 | 6, 11, 15, 16, 29, 47 |
 | 4 | 2, 3, 14, 20, 28, 30, 32 | 12 | 36 | 20 | 4, 12, 13, 14, 22, 23, 27 | 28 | 4, 34, 44 |
-| 5 | 15, 28, 32, 34, 35, 43 | 13 | 7, 16, 19, 26, 29, 33, 46 | 21 | 3, 39, 42 | 29 | 50 |
-| 6 | 10, 23, 30, 45 | 14 | 7, 14, 16, 34, 46 | 22 | 37, 40, 49 | 30 | 5, 24, 48 |
+| 5 | 15, 28, 32, 34, 35, 43 | 13 | 7, 16, 19, 26, 29, 33, 46 | 21 | 3, 39, 42, 51 | 29 | 50 |
+| 6 | 10, 23, 30, 45, 51 | 14 | 7, 14, 16, 34, 46 | 22 | 37, 40, 49 | 30 | 5, 24, 48 |
 | 7 | 2, 28 | 15 | 16, 29, 33, 34, 46 | 23 | 22, 31, 49 | 31 | 4, 50 |
 | 8 | 1, 18, 21, 24 | 16 | 6, 26, 29, 47 | 24 | 23, 27, 36, 38 | 32 | 9, 15, 27, 49 |
+| 33 | 51 | | | | | | |

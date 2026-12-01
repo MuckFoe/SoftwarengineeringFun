@@ -12,6 +12,8 @@ const event = (over: Partial<PlaygroundEvent> = {}): PlaygroundEvent => ({
   kind: "connected",
   detail: {},
   session_id: "7b1f2f0e-0000-4000-8000-000000000001",
+  session_host: null,
+  session_started_at: null,
   ...over,
 });
 
@@ -65,6 +67,18 @@ function press(button: HTMLElement) {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+describe("EventRecord: which session (AC-21)", () => {
+  it("says the host and start of the session, and nothing when they are not known", async () => {
+    renderRecord([
+      event({ id: 2, session_host: "Grace", session_started_at: "2026-11-30T14:00:00Z" }),
+      event({ id: 1 }),
+    ]);
+    const [known, unknown] = await rows();
+    expect(known?.textContent).toMatch(/Grace's session, started .*2026/);
+    expect(unknown?.textContent).not.toMatch(/session, started/);
+  });
 });
 
 describe("EventRecord: who, what, when", () => {

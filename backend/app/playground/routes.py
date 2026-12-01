@@ -102,6 +102,7 @@ class SessionSummaryOut(BaseModel):
     invite_id: str
     title: str
     host_name: str
+    last_active_at: datetime
     live: bool
     participants: int
     stale: bool
@@ -115,6 +116,9 @@ class EventOut(BaseModel):
     kind: str
     detail: dict[str, str | int]
     session_id: uuid.UUID
+    # Of the session, deleted or not; null when its start was not recorded.
+    session_host: str | None
+    session_started_at: datetime | None
 
 
 _MAX_EVENTS = 50
@@ -146,6 +150,7 @@ async def list_sessions(_: Admin, conn: Conn, playground: Service) -> list[Sessi
             invite_id=summary.session.invite_id,
             title=summary.session.title,
             host_name=summary.session.host_name,
+            last_active_at=summary.session.last_active_at,
             live=summary.live,
             participants=summary.participants,
             stale=summary.session.stale_at is not None,
@@ -164,6 +169,8 @@ async def list_events(
 ) -> list[EventOut]:
     """FR-21: of every session, deleted ones included, the newest first; `before` is the id of
     the last one already read."""
+    events = await repo.list_events(conn, before=before, limit=limit)
+    starts = await repo.session_starts(conn, {event.session_id for event in events})
     return [
         EventOut(
             id=event.id,
@@ -172,8 +179,12 @@ async def list_events(
             kind=event.kind,
             detail=event.detail,
             session_id=event.session_id,
+            session_host=starts[event.session_id].actor_name
+            if event.session_id in starts
+            else None,
+            session_started_at=starts[event.session_id].at if event.session_id in starts else None,
         )
-        for event in await repo.list_events(conn, before=before, limit=limit)
+        for event in events
     ]
 
 

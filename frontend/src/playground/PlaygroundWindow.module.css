@@ -58,6 +58,10 @@
   overflow-wrap: anywhere;
 }
 
+.active {
+  white-space: nowrap;
+}
+
 .state {
   display: flex;
   align-items: center;

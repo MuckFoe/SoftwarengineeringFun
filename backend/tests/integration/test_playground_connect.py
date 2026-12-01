@@ -12,7 +12,9 @@ import uuid
 from collections.abc import AsyncIterator, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
+from datetime import datetime
 from typing import Any
+from unittest.mock import ANY
 
 import asyncpg
 import httpx
@@ -118,6 +120,8 @@ def _owner(session: repo.PlaygroundSession) -> dict:
         "kind": "playground",
         "title": "Docker playground",
         "invite_id": session.invite_id,
+        "host_name": session.host_name,
+        "last_active_at": ANY,
     }
 
 
@@ -301,7 +305,13 @@ async def test_ac6_a_presentation_session_counts_as_connected(
         await playground.claim(app.state.pool, talk, ada, take_over=False, check=check)
 
     on_app_loop(client, claim)
-    owner = {"kind": "presentation", "title": "Docker basics", "invite_id": "pres-invite"}
+    owner = {
+        "kind": "presentation",
+        "title": "Docker basics",
+        "invite_id": "pres-invite",
+        "host_name": None,
+        "last_active_at": None,
+    }
     assert _status(client)["owner"] == owner
 
     with joined(client, b.invite_id, headers=BEN):
@@ -650,3 +660,21 @@ async def test_ac20_with_the_machine_off_the_session_works_and_reconnects_by_its
             await _docker("start", container)
         ada.next("machine", machine="up", connected=True)
         assert playground_of(client).machine_for(a.id).status == "up"
+
+
+async def test_ac6_the_owner_is_named_with_its_host_and_last_activity(
+    client: TestClient, conn: asyncpg.Connection
+) -> None:
+    a = await repo.create_session(conn, "ada-sub", "Ada")
+    b = await repo.create_session(conn, "ada-sub", "Ada")
+    with (
+        joined(client, a.invite_id, headers=ADA),
+        joined(client, b.invite_id, headers=ADA),
+    ):
+        assert _connect(client, a, ADA).status_code == 200
+        refused = _connect(client, b, ADA)
+    named = refused.json()["owner"]
+    kept = await repo.get_session(conn, a.id)
+    assert kept is not None
+    assert (refused.status_code, named["host_name"]) == (409, "Ada")
+    assert datetime.fromisoformat(named["last_active_at"]) == kept.last_active_at

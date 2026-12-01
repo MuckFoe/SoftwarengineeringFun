@@ -17,6 +17,7 @@ const session = (over: Partial<PlaygroundSessionSummary> = {}): PlaygroundSessio
   invite_id: "pg-1",
   title: "Docker playground",
   host_name: "Ada",
+  last_active_at: "2026-11-30T14:05:09Z",
   live: false,
   participants: 0,
   stale: false,
@@ -27,7 +28,13 @@ const session = (over: Partial<PlaygroundSessionSummary> = {}): PlaygroundSessio
 const UP: PlaygroundStatus = {
   configured: true,
   machine: "up",
-  owner: { kind: "playground", title: "Docker playground", invite_id: "pg-1" },
+  owner: {
+    kind: "playground",
+    title: "Docker playground",
+    invite_id: "pg-1",
+    host_name: "Ada",
+    last_active_at: "2026-12-01T09:20:00Z",
+  },
 };
 
 interface Server {
@@ -159,14 +166,18 @@ describe("PlaygroundWindow: the list", () => {
       ],
     });
     const first = await screen.findByRole("link", {
-      name: "Docker playground, hosted by Ada, Live, 2 people, connected to the machine",
+      name: /^Docker playground, hosted by Ada, Live, 2 people, connected to the machine, last active /,
     });
     expect(first.getAttribute("href")).toBe("/playground/s/pg-1");
     expect(
-      screen.getByRole("link", { name: "Docker playground, hosted by Grace, Live, 1 person" }),
+      screen.getByRole("link", {
+        name: /^Docker playground, hosted by Grace, Live, 1 person, last active /,
+      }),
     ).toBeTruthy();
     expect(
-      screen.getByRole("link", { name: "Docker playground, hosted by Linus, idle, stale" }),
+      screen.getByRole("link", {
+        name: /^Docker playground, hosted by Linus, idle, stale, last active /,
+      }),
     ).toBeTruthy();
 
     const [one, two, three] = screen.getAllByRole("row").slice(1);
@@ -177,6 +188,22 @@ describe("PlaygroundWindow: the list", () => {
     expect(within(two).queryByText("Connected")).toBeNull();
     expect(within(three).getByText("Stale")).toBeTruthy();
     expect(within(three).getByText("Idle")).toBeTruthy();
+  });
+
+  it("AC-33: two sessions of one host are told apart by their last activity", async () => {
+    const [early, late] = ["2026-11-30T14:05:09Z", "2026-12-01T09:20:00Z"];
+    renderWindow({
+      sessions: [
+        session({ invite_id: "pg-1", last_active_at: late }),
+        session({ invite_id: "pg-2", last_active_at: early }),
+      ],
+    });
+    expect(await screen.findByRole("columnheader", { name: "Last activity" })).toBeTruthy();
+    const rows = screen.getAllByRole("row").slice(1);
+    expect(rows.map((r) => r.querySelector("time")?.dateTime)).toEqual([late, early]);
+    expect(rows[0]?.querySelector("time")?.textContent).toContain("2026");
+    const names = screen.getAllByRole("link", { name: /^Docker playground, hosted by Ada, idle/ });
+    expect(new Set(names.map((l) => l.getAttribute("aria-label"))).size).toBe(2);
   });
 
   it("an empty list says so, and only once it is known to be empty", async () => {
@@ -216,11 +243,20 @@ describe("PlaygroundWindow: machine status", () => {
     [
       "up, owned by a playground session",
       UP,
-      "Docker playground is connected to the playground machine.",
+      "Docker playground, hosted by Ada, is connected to the playground machine.",
     ],
     [
       "up, owned by a presentation",
-      { ...UP, owner: { kind: "presentation", title: "Images", invite_id: "pr-1" } },
+      {
+        ...UP,
+        owner: {
+          kind: "presentation",
+          title: "Images",
+          invite_id: "pr-1",
+          host_name: null,
+          last_active_at: null,
+        },
+      },
       "Images (presentation) is connected to the playground machine.",
     ],
     [
@@ -257,6 +293,8 @@ describe("PlaygroundWindow: the event record", () => {
     kind: "reset",
     detail: {},
     session_id: "7b1f2f0e-0000-4000-8000-000000000001",
+    session_host: "Ada",
+    session_started_at: "2026-11-30T14:00:00Z",
   };
   const eventCalls = (fn: ReturnType<typeof stubServer>) =>
     playgroundCalls(fn).filter(([url]) => String(url).includes("/events"));

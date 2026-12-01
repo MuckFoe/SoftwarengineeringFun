@@ -445,7 +445,7 @@ test("AC-6: a second session is refused, and connects once it takes the machine 
     const busy = b.getByRole("dialog", { name: "The playground machine is in use" });
     await button(b, "Connect").click();
     await expect(busy).toContainText(
-      "The playground session “Docker playground” is connected to it",
+      /The playground session “Docker playground”, hosted by admin1, last active .+, is connected to it/,
     );
     await button(busy, "Cancel").click();
     await expect(button(b, "Connect")).toBeVisible();

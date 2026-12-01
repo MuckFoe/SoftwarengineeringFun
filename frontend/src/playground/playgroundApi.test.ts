@@ -44,7 +44,13 @@ afterEach(() => {
 });
 
 const S = "/playground/sessions/a%2Fb";
-const owner = { kind: "playground", title: "Docker playground", invite_id: "other" };
+const owner = {
+  kind: "playground",
+  title: "Docker playground",
+  invite_id: "other",
+  host_name: "Ada",
+  last_active_at: "2026-12-01T09:20:00Z",
+};
 
 describe("playgroundApi requests", () => {
   it.each<[string, () => Promise<unknown>, string, string, number, unknown]>([
@@ -128,7 +134,13 @@ describe("playgroundApi errors resolve, never throw", () => {
   });
 
   it("AC-6: a presentation can be the owner", async () => {
-    const talk = { kind: "presentation", title: "Intro to DNS", invite_id: "p1" };
+    const talk = {
+      kind: "presentation",
+      title: "Intro to DNS",
+      invite_id: "p1",
+      host_name: null,
+      last_active_at: null,
+    };
     stubFetch(409, { code: "machine_busy", owner: talk });
     expect(await connect("inv")).toEqual({ error: "machine_busy", owner: talk });
   });
