@@ -1,10 +1,13 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChessGameTile as GameTileData, SessionTile as SessionTileData } from "../api/types";
 import { GameTile } from "./GameTile";
 import { SessionTile } from "./SessionTile";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const people = (n: number) =>
   Array.from({ length: n }, (_, i) => ({ id: `u${i}`, name: `P${i}`, avatar_url: null }));
@@ -103,6 +106,44 @@ describe("SessionTile", () => {
   it("shows kind", () => {
     render(<SessionTile tile={session({ kind: "learning" })} onOpen={() => {}} />);
     expect(screen.getByRole("button").textContent).toMatch(/learning/i);
+  });
+});
+
+describe("SessionTile for a playground (spec 023 AC-22)", () => {
+  // The host of a playground may never have joined it: then the server has no id for them.
+  const playground = (over: Partial<SessionTileData> = {}) =>
+    session({
+      kind: "playground",
+      title: "Docker playground",
+      host: { id: null, name: "Ada" },
+      ...over,
+    });
+
+  it("AC-22: shows title, kind, host, live state, count and avatars, named with the state", () => {
+    const { rerender } = render(<SessionTile tile={playground()} onOpen={() => {}} />);
+    const b = screen.getByRole("button", {
+      name: "Docker playground, hosted by Ada, Live, 3 people",
+    });
+    for (const text of ["Docker playground", "playground", "Ada", "Live", "3"])
+      expect(within(b).getByText(text)).toBeTruthy();
+    expect(b.querySelectorAll("[data-avatar]").length).toBe(3);
+    rerender(
+      <SessionTile
+        tile={playground({ participant_count: 1, participants: people(1) })}
+        onOpen={() => {}}
+      />,
+    );
+    expect(screen.getByRole("button", { name: /hosted by Ada, Live, 1 person$/ })).toBeTruthy();
+  });
+
+  it("AC-22: never asks for or shows a preview", () => {
+    const fetchSpy = vi.fn(() => Promise.resolve(new Response(null, { status: 204 })));
+    vi.stubGlobal("fetch", fetchSpy);
+    const { container } = render(
+      <SessionTile tile={playground({ has_preview: true })} onOpen={() => {}} />,
+    );
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(container.querySelector("pre")).toBeNull();
   });
 });
 

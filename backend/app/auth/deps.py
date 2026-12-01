@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from fastapi import HTTPException, Request, status
+from starlette.requests import HTTPConnection
 
 from app import clock
 
@@ -15,7 +16,7 @@ class User:
     roles: list[str]
 
 
-def current_user(request: Request) -> User | None:
+def current_user(request: HTTPConnection) -> User | None:
     """The signed-in user from the session cookie, or `None` if signed out or expired."""
     session = request.session
     if "sub" not in session:

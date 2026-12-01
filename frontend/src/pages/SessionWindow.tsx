@@ -32,9 +32,9 @@ import { useMe } from "../auth/useMe";
 import { BASE } from "../base";
 import { useChat } from "../chat/useChat";
 import { type ClosedEvent, CollabProvider, type SocketFactory } from "../collab/provider";
+import { startsNarrow, useChatDock } from "../components/ChatColumn";
 import type { ChatGifs } from "../components/ChatPane";
 import { CodeEditor, editorAccess } from "../components/CodeEditor";
-import { useChatPinned } from "../components/chatVisibility";
 import { editorTheme } from "../components/editorTheme";
 import { PresenceList } from "../components/PresenceList";
 import { ProblemList, useProblemSwitcher } from "../components/ProblemSourceList";
@@ -126,7 +126,6 @@ const RESULTS_HEIGHT_PX = 220;
 /** The pinned sidebar's default width. */
 const SIDEBAR_WIDTH_PX = 220;
 /** The description and chat column's default width. */
-const INSPECTOR_WIDTH_PX = 320;
 /** The sketch board's default width beside the editor (spec 022 FR-2), and its narrowest. */
 const SKETCH_WIDTH_PX = 560;
 const SKETCH_MIN_WIDTH_PX = 320;
@@ -691,6 +690,8 @@ function StaleWindow({ invite, canReactivate, problemId, error, chat, onReactiva
           chatVisible={pins.chat.pinned}
           chat={chatProps(chat)}
           pins={pins}
+          width={pins.width}
+          onWidthChange={pins.onWidthChange}
           hints={
             hints.length > 0 && (
               <HintsPanel
@@ -876,7 +877,6 @@ function JoinedWindow({
   // width follow their dividers, each on its own, remembered.
   const [sidebarWidth, setSidebarWidth] = usePanelSize("sidebar", SIDEBAR_WIDTH_PX);
   const [resultsHeight, setResultsHeight] = usePanelSize("output", RESULTS_HEIGHT_PX);
-  const [inspectorWidth, setInspectorWidth] = usePanelSize("inspector", INSPECTOR_WIDTH_PX);
   // The sketch board: open or closed per browser, default closed (spec 022 FR-2), and its
   // width beside the editor follows its divider.
   const [sketchOpen, setSketchOpen] = usePinned("sketch", false);
@@ -987,8 +987,8 @@ function JoinedWindow({
             chatVisible={pins.chat.pinned}
             chat={chatProps(chat, gifs)}
             pins={pins}
-            width={inspectorWidth}
-            onWidthChange={setInspectorWidth}
+            width={pins.width}
+            onWidthChange={pins.onWidthChange}
             hints={
               <HintsPanel
                 hints={hintsFor(joined.hints, problem.id)}
@@ -1124,22 +1124,18 @@ function togglePin(
   if (pinned) ref.current?.peek();
 }
 
-/** True on a phone-sized screen, read once when the window mounts. */
-function startsNarrow(): boolean {
-  return typeof window.matchMedia === "function" && window.matchMedia("(max-width: 40rem)").matches;
-}
-
 /**
  * The description's and chat's pins (spec 008, 2026-11-12). The chat's is its remembered
  * visibility. Both start pinned, except on a phone, where they would cover the editor: there
  * they start unpinned unless this browser already chose.
  */
-function useInspectorPins(chatRef?: PanelPin["handle"]): { description: PanelPin; chat: PanelPin } {
+function useInspectorPins(chatRef?: PanelPin["handle"]) {
   const [narrow] = useState(startsNarrow);
   const [descriptionPinned, setDescriptionPinned] = usePinned("description", !narrow);
-  const [chatPinned, setChatPinned] = useChatPinned(!narrow);
-  return {
-    description: { pinned: descriptionPinned, onPinnedChange: setDescriptionPinned },
-    chat: { pinned: chatPinned, onPinnedChange: setChatPinned, handle: chatRef },
+  const { pin: chat, width, onWidthChange } = useChatDock(chatRef);
+  const description: PanelPin = {
+    pinned: descriptionPinned,
+    onPinnedChange: setDescriptionPinned,
   };
+  return { description, chat, width, onWidthChange };
 }

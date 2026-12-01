@@ -2,20 +2,23 @@
 REST", "Isolation" 1 and 3). FR-4, FR-5, FR-8, FR-17, FR-30, FR-31, FR-32, NFR-2.
 
 AC-8 anyone starts a session; AC-4 a session keeps its version; AC-5 removal → frame 410,
-state unavailable; AC-16 frame headers and the app page's `frame-src 'self'`; AC-15g stale
-state, admin-only reactivate; AC-15h chat history and admin-only removal. The stale job is
-started and cancelled by the app's lifespan. Real Postgres; admin tests use the test Keycloak.
+state unavailable; AC-16 frame headers and the app page's `frame-src` (narrowed by
+spec 023 task 11); AC-15g stale state, admin-only reactivate; AC-15h chat history and
+admin-only removal. The stale job is started and cancelled by the app's lifespan. Real
+Postgres; admin tests use the test Keycloak.
 """
 
 import asyncio
 import uuid
 from collections.abc import AsyncIterator
+from dataclasses import replace
 
 import asyncpg
 import pytest
 from fastapi.testclient import TestClient
 
 from app import db as app_db
+from app.asgi import build_app
 from app.config import Settings
 from app.main import create_app
 from app.present import chat, repo, service
@@ -275,12 +278,53 @@ async def test_frame_keeps_the_sessions_version_and_carries_frame_headers(
     assert client.get(f"/api/present/sessions/{new_invite}").json()["slide_count"] == 6
 
 
-async def test_app_page_allows_only_same_origin_frames(client: TestClient) -> None:
-    for path in ("/", "/present/s/x"):
-        response = client.get(path)
+def _frame_src(base: str) -> str:
+    return f"frame-src {base}/api/present/sessions/ {base}/api/playground/view/"
+
+
+# App routes, the start page and the 404 page (the shell for a path the frontend does not know).
+APP_PAGES = ("/", "/present/s/x", "/playground/s/x", "/no/such/page")
+
+
+@pytest.mark.parametrize(
+    ("base_path", "public_base_url", "expected_base"),
+    [
+        ("", None, "http://testserver"),
+        ("", "https://hub.example.ts.net", "https://hub.example.ts.net"),
+        ("/collab", None, "http://testserver/collab"),
+        ("/collab", "https://hub.example.ts.net/collab", "https://hub.example.ts.net/collab"),
+        ("/collab", "https://hub.example.ts.net/collab/", "https://hub.example.ts.net/collab"),
+    ],
+)
+def test_app_pages_allow_only_presentation_and_playground_frames(
+    database_url: str, base_path: str, public_base_url: str | None, expected_base: str
+) -> None:
+    """Spec 023 AC-27 (NFR-3): a page cannot navigate its own frame elsewhere. 013 AC-16."""
+    settings = replace(
+        _settings(database_url), base_path=base_path, public_base_url=public_base_url
+    )
+    # Not entered as a context: the shell needs no lifespan and so no database.
+    client = TestClient(build_app(settings))
+    for path in APP_PAGES:
+        response = client.get(base_path + path)
         assert response.status_code == 200, path
-        assert response.headers["content-security-policy"] == "frame-src 'self'", path
+        assert response.headers["content-type"].startswith("text/html"), path
+        assert response.headers["content-security-policy"] == _frame_src(expected_base), path
         assert response.headers["cache-control"] == "no-cache", path
+
+
+@pytest.mark.parametrize("host", ["evil.test; script-src *", "evil.test *", "a,b", "'self'"])
+def test_a_malformed_host_cannot_widen_the_policy(database_url: str, host: str) -> None:
+    client = TestClient(build_app(_settings(database_url)))
+    response = client.get("/", headers={"Host": host})
+    policy = response.headers.get("content-security-policy")
+    assert policy == "frame-src 'none'"
+
+
+def test_a_public_base_url_that_does_not_fit_a_policy_is_refused(database_url: str) -> None:
+    settings = replace(_settings(database_url), public_base_url="https://hub.test/a; b")
+    with pytest.raises(ValueError, match="PUBLIC_BASE_URL"):
+        build_app(settings)
 
 
 # --- AC-5: removal ----------------------------------------------------------------------------

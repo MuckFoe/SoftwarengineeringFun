@@ -166,6 +166,202 @@ If an update changed `keycloak-theme/collab/`, copy it again into
 app's login theme*. That needs `docker compose restart auth` in `~/hub`,
 which briefly stops sign-in for **every** hub app, so pick a quiet moment.
 
+## Docker playground
+
+Operator steps for spec 023. The app reaches **one** machine over SSH, and one
+session at a time is connected to it; nothing else is configured. Without the
+settings below the app runs as before and says that the playground isn't
+configured. Whoever may type in a session controls that machine completely
+and, through it, reaches the home network it is on (spec NFR-1, accepted).
+
+### Prepare the machine (AC-29)
+
+On the machine itself, at its own keyboard. Tick each line and copy the list
+with the date into `specs/023-docker-playground/notes.md`, with the OS and
+Docker versions.
+
+- [ ] **First, check what it runs.** Linux, with Docker Engine and an OpenSSH
+      server. If it doesn't, stop here and bring it to that first:
+
+  ```sh
+  cat /etc/os-release
+  docker version
+  sshd -V
+  ```
+
+- [ ] **Nothing else runs on it** and it holds no personal data: no other
+      service, no files anyone needs, no hub secret, no other machine's keys
+      or passwords. `sudo ss -tlnp` shows SSH only (and Docker's own ports
+      while containers publish some); `docker ps -a` shows nothing you want to
+      keep, since a reset removes all of it.
+- [ ] **A fixed address** on the home network, for example a DHCP reservation
+      in the router.
+- [ ] **No port forwarding** in the router to that address: no forwarding
+      rule, no exposed host, automatic forwarding (UPnP) not allowed for it,
+      and no IPv6 release for it. It isn't on the tailnet and runs no tunnel.
+- [ ] **The user** `playground`, in the group `docker`, with no password and
+      no `sudo` rights:
+
+  ```sh
+  sudo useradd --create-home --shell /bin/bash --groups docker playground
+  sudo install -d -m 700 -o playground -g playground /home/playground/.ssh
+  ```
+
+- [ ] **The SSH server** lets that key open terminals, copy files and forward
+      to ports: in `sshd -T`, `allowtcpforwarding yes`, `maxsessions 10` and a
+      `subsystem sftp` line (the defaults on most systems), with
+      `passwordauthentication no` and `permitrootlogin no`. No line forces a
+      command for `playground`.
+- [ ] **The key**, after the next section made it: one line in
+      `/home/playground/.ssh/authorized_keys`, and no other line. It limits
+      the key to what the app uses:
+
+  ```
+  restrict,pty,port-forwarding ssh-ed25519 AAAA... collab-playground
+  ```
+
+  ```sh
+  sudo chown playground:playground /home/playground/.ssh/authorized_keys
+  sudo chmod 600 /home/playground/.ssh/authorized_keys
+  ```
+
+### Settings
+
+On VM 105, in `~/collab`. The key is made for this alone and is used nowhere
+else: OpenSSH format, no passphrase. The app reads it as one line of base64
+and takes no other format. It exists only in `.env.hub`; the directory it was
+made in is removed.
+
+```sh
+dir=$(mktemp -d)
+ssh-keygen -q -t ed25519 -N "" -C collab-playground -f "$dir/key"
+echo "PLAYGROUND_SSH_KEY=$(base64 < "$dir/key" | tr -d '\n')" >> .env.hub
+cat "$dir/key.pub"   # the public half, for authorized_keys on the machine
+rm -r "$dir"
+```
+
+Add the rest to `.env.hub` with an editor. Each name is there once; remove an
+earlier line when a value is replaced.
+
+| Variable | Value |
+|---|---|
+| `PLAYGROUND_SSH_HOST` | the machine's fixed address |
+| `PLAYGROUND_SSH_PORT` | `22` |
+| `PLAYGROUND_SSH_USER` | `playground` |
+| `PLAYGROUND_SSH_KEY` | written by the command above |
+| `PLAYGROUND_SSH_HOST_KEY` | the machine's `/etc/ssh/ssh_host_ed25519_key.pub`, that whole line as it is, without quotes |
+
+Read the host key on the machine, not over the network: whatever answers on
+the network is what this value is there to check. To compare instead of
+typing, `ssh-keygen -lf` prints the same fingerprint on both sides.
+
+`PUBLIC_BASE_URL` must be the address people open. Container pages are shown
+in frames, and frames load only at that address: opened at another one (an IP
+address, another host name), the app works but its browser view stays blank.
+
+### Deploy
+
+Follow *Update* above. This deploy also has:
+
+- **A changed login theme** (new colours in `keycloak-theme/collab/`). Copy it
+  and restart `auth` as *Update* says. Keycloak keeps compressed copies that
+  survive the restart, so then clear them **(hub)**, or people go on getting the
+  old file:
+
+  ```sh
+  docker compose exec -T auth sh -c 'rm -rf /opt/keycloak/data/tmp/kc-gzip-cache/*/login/collab'
+  ```
+
+- **The sample projects in the image**, at `/app/playground/samples`. The app
+  copies them to the machine; nothing has to be put there by hand.
+- **One api process.** Terminals, permissions and open pages live in its
+  memory. Never scale `api` or give it more workers; the check below fails
+  unless there is one api process.
+
+From now on **a deploy closes terminals** and browser views, as does any
+restart of `api`, and it takes the typing permission from everyone but admins.
+Containers keep running. An admin connects the session again afterwards.
+
+### Check it (AC-25)
+
+On VM 105, in `~/collab`:
+
+```sh
+deploy/hub/playground-check.sh machine
+```
+
+All of it must print `PASS`. `pull` pulls a public image by its name
+(AC-25). Then, in the app, start a playground session as an admin and connect
+it. Open a terminal and pull by hand as well, then start the sample page,
+which publishes port 8080:
+
+```sh
+docker pull hello-world
+cd ~/samples/static-page && docker build -t static-page . && docker run -d --rm --name static-page -p 8080:80 static-page
+```
+
+With the session still connected, on VM 105:
+
+```sh
+deploy/hub/playground-check.sh --port 8080
+```
+
+It asks for an admin's session cookie and doesn't show it: the value of
+`collab_session` in the browser's developer tools, under *Application* or
+*Storage*, *Cookies*. It is never put on a command line or in a file.
+
+`encoded` sends the hub paths with encoded slashes (`%2f`), as a hostile
+container page could. Without a rule, Caddy decodes such a path before it picks
+a route: `/collab/api/playground/view/T/..%2f..%2f..%2f..%2f..%2fauth/x` goes to
+Keycloak (confirmed with Caddy 2 on 2026-11-30). **Before the browser view is
+used**, the hub repo's `caddy/apps/collab.caddy` needs this above its
+`handle /collab/*` block; then reload Caddy:
+
+```
+@collab-dots `{http.request.orig_uri.path}.startsWith("/collab/") && {http.request.orig_uri.path}.matches("(^|[/\\\\])[.][.]([/\\\\]|$)")`
+rewrite @collab-dots /collab/api/playground/view/-/refused
+```
+
+If `encoded` fails, **don't use the browser view**: a page could send requests
+to the sign-in or to other apps on the hub.
+
+Passes if every line says `PASS` and the pull in the terminal succeeded.
+Record in `notes.md`: date, the script's whole output (it contains no key),
+and the image pulled by hand.
+
+### Not reachable from outside (AC-26)
+
+Keep the sample page from above running; `port` must have said `PASS` for it.
+On a laptop on **mobile data** (a phone's hotspot; Tailscale off, no VPN), with
+a copy of this repository and no `.env.hub`:
+
+```sh
+deploy/hub/playground-check.sh outside --url https://hub.<tailnet>.ts.net/collab --port 8080 \
+  <machine's home address> <home's public IPv4 address> <machine's public IPv6 address>
+```
+
+Find the public addresses at home beforehand: the IPv4 address in the router,
+the IPv6 address with `ip -6 addr show scope global` on the machine. Leave out
+one that doesn't exist. The machine's home address is there because it answers
+if the laptop is still at home or on a VPN; the check then fails, as it
+should.
+
+Passes if `app`, `view` and `closed` print `PASS`. Stop the sample page
+afterwards (`docker stop static-page`). Record in `notes.md`: the laptop's
+network (carrier, Tailscale off), which kinds of address were tried, the
+output with the addresses left out.
+
+### After a suspected compromise
+
+*Reset playground* tidies up; it doesn't clean a machine someone took over.
+
+1. In the app, *Disconnect*. Take the machine off the network.
+2. Reinstall its operating system from a fresh medium. Keep nothing of it.
+3. Follow *Prepare the machine* again, make a new key, and take the new host
+   key. Replace both in `.env.hub` and deploy.
+4. Look at the other devices on the home network as well: the machine could
+   reach them.
+
 ## Checks on the real hub
 
 `deploy/hub/smoke.sh` covers what a script can (see its header). The checks

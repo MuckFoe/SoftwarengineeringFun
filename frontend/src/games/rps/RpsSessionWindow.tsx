@@ -16,7 +16,7 @@ import type { ChatSendMessage } from "../../api/types";
 import { useMe } from "../../auth/useMe";
 import { apiPath, BASE } from "../../base";
 import { type ChatTransport, useChat } from "../../chat/useChat";
-import { ChatPane } from "../../components/ChatPane";
+import { ChatColumn, useChatDock } from "../../components/ChatColumn";
 import { AppHeader } from "../../ui/AppHeader";
 import { Banner } from "../../ui/Banner";
 import { Button } from "../../ui/Button";
@@ -263,7 +263,14 @@ export function RpsSessionWindow({ createSocket }: Props) {
     if (frame) send(frame);
   }
 
-  const shell = (body: React.ReactNode, banner?: React.ReactNode, header = true) => (
+  const dock = useChatDock();
+
+  const shell = (
+    body: React.ReactNode,
+    banner?: React.ReactNode,
+    header = true,
+    inspector?: React.ReactNode,
+  ) => (
     <Window
       toolbar={
         <AppHeader
@@ -274,6 +281,7 @@ export function RpsSessionWindow({ createSocket }: Props) {
         </AppHeader>
       }
       banner={banner}
+      inspector={inspector}
     >
       {body}
     </Window>
@@ -424,17 +432,20 @@ export function RpsSessionWindow({ createSocket }: Props) {
           </>
         )}
       </div>
-      <aside className={styles.chat} aria-label="Chat">
-        <ChatPane
-          messages={chat.messages}
-          readOnly={stale}
-          send={chat.send}
-          canRemove={chat.canRemove}
-          remove={chat.remove}
-        />
-      </aside>
     </div>,
     banner,
+    true,
+    <ChatColumn
+      chat={{
+        messages: chat.messages,
+        readOnly: stale,
+        send: chat.send,
+        canRemove: chat.canRemove,
+        remove: chat.remove,
+        visible: dock.pin.pinned,
+      }}
+      {...dock}
+    />,
   );
 }
 

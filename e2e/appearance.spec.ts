@@ -168,7 +168,7 @@ test.describe("with a dark OS, games", () => {
     expect(await backgroundLuminance(page.getByRole("list", { name: "Moves" }))).toBeLessThan(
       DARK,
     );
-    expect(await backgroundLuminance(page.getByRole("complementary", { name: "Chat" }))).toBeLessThan(
+    expect(await backgroundLuminance(page.getByRole("complementary", { name: "Inspector" }))).toBeLessThan(
       DARK,
     );
   });

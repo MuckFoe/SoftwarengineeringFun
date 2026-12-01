@@ -32,9 +32,9 @@ describe("games v2 restyle (task 24)", () => {
     expect(css).toMatch(/\.seat\s*\{[^}]*border-radius:\s*var\(--radius-md\)/);
   });
 
-  it("the chat column is a v2 card-radius panel, and the session stacks on narrow screens", () => {
+  it("the session stacks on narrow screens, and its chat is the shared ChatColumn", () => {
     const css = read("games/chess/ChessSessionWindow.module.css");
-    expect(css).toMatch(/\.chat\s*\{[^}]*border-radius:\s*var\(--radius-card\)/);
+    expect(css).not.toMatch(/\.chat\b/);
     expect(css).toMatch(
       /@media \(max-width: 767px\)\s*\{[^}]*\.layout\s*\{[^}]*flex-direction:\s*column/,
     );

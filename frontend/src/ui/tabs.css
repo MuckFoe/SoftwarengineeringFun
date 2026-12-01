@@ -1,34 +1,37 @@
-/* Audi Navigation Bar / Tabs: 56 px, active = 2 px underline + --nav-active (plan 1.7). */
+/* Pill tabs (constitution-ui 6): the active tab a raised pill on the list's tone, the same tone as
+   a panel's bar, so a list inside a bar shows no edge. One style on every page (12a). */
 
 .ui-tabs {
-  display: flex;
-  align-items: stretch;
-  gap: var(--space-24);
-  height: 56px;
+  display: inline-flex;
+  inline-size: fit-content;
+  gap: var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
 }
 
 .ui-tab {
   display: inline-flex;
   align-items: center;
   gap: var(--space-8);
-  height: 56px;
-  padding: 0 var(--space-4);
+  height: var(--space-20);
+  padding: 0 var(--space-12);
   border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
+  border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--nav-idle);
-  font-family: var(--font-copy);
+  color: var(--text-muted);
+  font: var(--fs-label-2) / var(--lh-label-2) var(--font-copy);
   cursor: pointer;
+  transition: background-color var(--motion-fast) ease;
 }
 
 .ui-tab:hover {
-  color: var(--nav-active);
+  color: var(--text);
 }
 
 .ui-tab[aria-selected="true"] {
-  color: var(--nav-active);
-  border-bottom: 2px solid var(--nav-active);
+  background: var(--canvas);
+  color: var(--text);
+  box-shadow: var(--elev-1);
 }
 
 .ui-tab:focus-visible {

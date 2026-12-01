@@ -8,10 +8,10 @@ GITLEAKS="${GITLEAKS:-$(command -v gitleaks || echo "$HOME/.local/bin/gitleaks")
 
 step() { printf '\n==> %s\n' "$*"; }
 
-# Python lives in backend/ plus, once they exist, runner/ and sandbox/.
+# Python lives in backend/ plus, once they exist, runner/, sandbox/ and playground/.
 # All of it is held to backend/pyproject.toml's ruff settings.
 py_paths=(.)
-for d in runner sandbox; do
+for d in runner sandbox playground; do
   [[ -d "$ROOT/$d" ]] && py_paths+=("../$d")
 done
 
@@ -65,11 +65,30 @@ if [[ -z "${TEST_KEYCLOAK_ADMIN_PASSWORD:-}" ]]; then
   TEST_KEYCLOAK_ADMIN_PASSWORD="$(openssl rand -hex 16)"
 fi
 export TEST_KEYCLOAK_ADMIN_PASSWORD
+"$ROOT/scripts/playground-test-keys.sh"
 # --build so a changed runner/ is rebuilt rather than a stale image reused.
 docker compose -f "$ROOT/docker-compose.test.yml" up -d --build --wait
 
-step "pytest"
-(cd "$ROOT/backend" && uv run pytest)
+# The playground's tests share nothing with the others but Postgres (a database per module) and
+# are run beside them, to keep the gate short. Those that use Keycloak stay with the others: its
+# fixtures rotate one client's secret.
+playground_tests=()
+while IFS= read -r f; do playground_tests+=("$f"); done < <(
+  cd "$ROOT/backend" && grep -LE "login_as|keycloak" tests/*/test_playground*.py
+)
+playground_log="$(mktemp)"
+trap 'rm -rf "$scan_dir" "$playground_log"' EXIT
+(cd "$ROOT/backend" && uv run pytest "${playground_tests[@]}") >"$playground_log" 2>&1 &
+playground_pid=$!
+
+step "pytest (all but the playground's)"
+pytest_ok=1
+(cd "$ROOT/backend" && uv run pytest "${playground_tests[@]/#/--ignore=}") || pytest_ok=0
+
+step "pytest (the playground's, run meanwhile)"
+wait "$playground_pid" || pytest_ok=0
+cat "$playground_log"
+if [[ "$pytest_ok" != 1 ]]; then exit 1; fi  # bash 3.2 does not stop at a bare [[ ]]
 
 step "vitest"
 (cd "$ROOT/frontend" && npx --no-install vitest run)

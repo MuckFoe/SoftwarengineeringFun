@@ -3,6 +3,8 @@ as they exist (tasks 29, 30, 34).
 """
 
 import asyncio
+import logging
+import re
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -39,6 +41,13 @@ from app.home.api import router as home_router
 from app.learn import stale as learn_stale
 from app.learn.api import router as learn_router
 from app.learn.ws import router as learn_ws_router
+from app.playground import stale as playground_stale
+from app.playground.config import load_playground_config
+from app.playground.routes import ViewRoutes, hide_view_addresses
+from app.playground.routes import router as playground_router
+from app.playground.service import Playground
+from app.playground.socket import drain_gif_tasks as drain_playground_gif_tasks
+from app.playground.socket import router as playground_ws_router
 from app.present import stale as present_stale
 from app.present.api import router as present_router
 from app.present.ws import drain_gif_tasks as drain_present_gif_tasks
@@ -56,6 +65,8 @@ from app.sketch.api import router as sketch_router
 
 # backend/app/main.py -> backend/app -> backend -> repo root -> frontend/dist
 FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+
+logger = logging.getLogger(__name__)
 
 
 def _limiter_now() -> float:
@@ -98,6 +109,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         else None
     )
 
+    # Spec 023 FR-20: optional, so a missing or malformed setting never stops the app.
+    playground_config = load_playground_config()
+    if not playground_config.configured:
+        logger.warning("playground not configured: %s", "; ".join(playground_config.problems))
+    app.state.playground = Playground(playground_config)
+
     async def _on_problem_deleted(problem_id: uuid.UUID) -> None:
         async with pool.acquire() as conn:
             await on_problem_deleted(conn, problem_id)
@@ -108,6 +125,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     present_stale_task = asyncio.create_task(present_stale.run_periodically(pool))
     chess_stale_task = asyncio.create_task(chess_stale.run_periodically(pool))
     rps_stale_task = asyncio.create_task(rps_stale.run_periodically(pool))
+    playground_task = asyncio.create_task(app.state.playground.run_periodically(pool))
+    playground_stale_task = asyncio.create_task(
+        playground_stale.run_periodically(pool, app.state.playground)
+    )
     try:
         yield
     finally:
@@ -117,9 +138,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         present_stale_task.cancel()
         chess_stale_task.cancel()
         rps_stale_task.cancel()
+        playground_task.cancel()
+        playground_stale_task.cancel()
         await drain_runs()
         await drain_gif_tasks()
         await drain_present_gif_tasks()
+        await drain_playground_gif_tasks()
+        await app.state.playground.close()
         await app.state.giphy.aclose()
         await hints_service.drain()
         if app.state.hint_llm is not None:
@@ -143,7 +168,29 @@ def safe_next(next: str) -> str:
     return next
 
 
+# What can be written into a CSP source without ending it: no space, quote, `;` or `,`.
+_CSP_BASE = re.compile(r"https?://[A-Za-z0-9.:\[\]-]+(?:/[A-Za-z0-9._~-]+)*")
+
+
+def app_page_csp(base_url: str) -> str:
+    """The policy of every app document: the only frames it may show (spec 013 Isolation 3,
+    spec 023 Pages 3) are presentations and playground pages. A frame navigating itself is
+    checked against this too, so it cannot leave for another address (013 AC-16, 023 AC-27).
+    A source path ending in `/` covers everything below it."""
+    base = base_url.rstrip("/")
+    if not _CSP_BASE.fullmatch(base):
+        raise ValueError(f"not usable in a Content-Security-Policy: {base_url!r}")
+    return f"frame-src {base}/api/present/sessions/ {base}/api/playground/view/"
+
+
 def create_app(settings: Settings) -> FastAPI:
+    public_page_csp: str | None = None
+    if settings.public_base_url:
+        try:
+            public_page_csp = app_page_csp(settings.public_base_url)
+        except ValueError as err:
+            raise ValueError(f"PUBLIC_BASE_URL is {err}") from None
+
     app = FastAPI(lifespan=lifespan)
     app.state.settings = settings
     app.state.chess_hubs = {}
@@ -157,6 +204,9 @@ def create_app(settings: Settings) -> FastAPI:
         path=settings.base_path or "/",
         https_only=settings.cookie_secure,
     )
+    # Outermost, as it is added last: containers' pages have nothing to do with the cookie.
+    app.add_middleware(ViewRoutes)
+    hide_view_addresses()
     oauth = build_oauth(settings)
     app.include_router(problems_router)
     app.include_router(images_router)
@@ -169,6 +219,8 @@ def create_app(settings: Settings) -> FastAPI:
     app.include_router(learn_ws_router)
     app.include_router(present_router)
     app.include_router(present_ws_router)
+    app.include_router(playground_router)
+    app.include_router(playground_ws_router)
     app.include_router(accounts_router)
     app.include_router(home_router)
     app.include_router(games_router)
@@ -271,14 +323,19 @@ def create_app(settings: Settings) -> FastAPI:
         if app_path(request).startswith("/api/"):
             response: Response = JSONResponse({"error": "not_found"}, status_code=404)
         else:
-            # Spec 013 Isolation 3: a presentation frame navigating itself elsewhere is
-            # checked against the embedder's frame-src and blocked (AC-16).
+            page_csp = public_page_csp
+            if page_csp is None:  # local: no PUBLIC_BASE_URL, so the address it was opened at
+                origin = f"{request.url.scheme}://{request.headers.get('host', '')}"
+                try:
+                    page_csp = app_page_csp(origin + settings.base_path)
+                except ValueError:
+                    page_csp = "frame-src 'none'"
             response = FileResponse(
                 FRONTEND_DIST / "index.html",
                 # no-cache: the shell names the hashed bundles, so a stale copy keeps showing the
                 # previous deploy. The browser revalidates it (ETag) on every load.
                 headers={
-                    "Content-Security-Policy": "frame-src 'self'",
+                    "Content-Security-Policy": page_csp,
                     "Cache-Control": "no-cache",
                 },
             )

@@ -128,10 +128,11 @@ async def test_fr13_a_sixth_connection_closes_4403_and_presence_stays_at_5(
 ) -> None:
     session = await _session(migrated)
     sockets = [client.websocket_connect(_ws_url(session.invite_id, f"user{i}")) for i in range(5)]
-    opened = [s.__enter__() for s in sockets]
+    opened = []
     try:
-        for ws in opened:
-            ws.receive_json()  # welcome
+        for s in sockets:
+            opened.append(s.__enter__())
+            assert opened[-1].receive_json()["type"] == "welcome"  # before the next one joins
 
         with client.websocket_connect(_ws_url(session.invite_id, "user5")) as sixth:
             with pytest.raises(WebSocketDisconnect) as exc_info:
@@ -143,7 +144,7 @@ async def test_fr13_a_sixth_connection_closes_4403_and_presence_stays_at_5(
         assert presence["type"] == "presence"
         assert len(presence["participants"]) == 5
     finally:
-        for s in sockets:
+        for s in sockets[: len(opened)]:
             s.__exit__(None, None, None)
 
 

@@ -1,0 +1,7 @@
+<!doctype html>
+<title>Hostile child</title>
+<script>
+// A frame inside the hostile page: the session page must not take its reports for the page's.
+top.postMessage({ playground: "path", path: "/from-a-child" }, "*");
+parent.postMessage("child-ran", "*");
+</script>

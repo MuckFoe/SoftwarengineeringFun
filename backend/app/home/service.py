@@ -5,7 +5,7 @@ Nothing is stored: the snapshot is derived per request from the viewer's own par
 and the in-memory hubs. A session is visible to an account only if the account has a
 (non-hidden) participant in it, the same membership that lets it open the session from its
 sessions list; a session with no such row never reaches the response, its participants
-included (FR-8).
+included (FR-8). A live playground session (spec 023 FR-22) is also an admin's to see.
 """
 
 import hashlib
@@ -58,11 +58,27 @@ select 'presentation', ps.id, ps.invite_id, pres.title, ps.last_activity_at,
  where (p.account_sub = $1 or p.id = $2) and p.hidden_at is null
 """
 
+# Spec 023 FR-22: a tile only while live (`$4`: the ids of everything live). To an admin (`$3`)
+# every one, else by participant row, unless removed or hidden.
+_PLAYGROUNDS = """
+select 'playground' as kind, ps.id, i.invite_id, ps.title, ps.last_active_at as last_activity_at,
+       h.id as host_id, ps.host_name
+  from playground_session ps
+  join playground_invite i on i.session_id = ps.id and i.retired_at is null
+  left join playground_participant h on h.session_id = ps.id
+       and h.account_id = ps.host_account_id and h.removed_at is null
+ where ps.id = any($4::uuid[]) and ps.stale_at is null
+   and ($3 or exists (select 1 from playground_participant p
+                       where p.session_id = ps.id and (p.account_id = $1 or p.id = $2)
+                         and p.removed_at is null and p.hidden_at is null))
+"""
+
 # The person behind each connected participant, to count distinct people.
 _PEOPLE = """
 select id, account_sub from participant where id = any($1)
 union all select id, account_sub from learning_participant where id = any($1)
 union all select id, account_sub from presentation_participant where id = any($1)
+union all select id, account_id from playground_participant where id = any($1)
 """
 
 
@@ -215,6 +231,7 @@ async def build_home(
     """The snapshot for an account. `live` maps a session id to its connected participants
     (sessions with none are absent)."""
     rows = await conn.fetch(_VISIBLE, user.sub, None)
+    rows += await conn.fetch(_PLAYGROUNDS, user.sub, None, "admin" in user.roles, list(live))
     visible_live = [r for r in rows if live.get(r["id"])]
     idle = [r for r in rows if not live.get(r["id"])]
     visible_live.sort(key=lambda r: (r["last_activity_at"], r["invite_id"]), reverse=True)
@@ -256,7 +273,8 @@ def _tile(
         "invite_id": row["invite_id"],
         "kind": row["kind"],
         "title": row["title"],
-        "host": {"id": str(row["host_id"]), "name": row["host_name"]},
+        # A playground's host may never have joined it.
+        "host": {"id": row["host_id"] and str(row["host_id"]), "name": row["host_name"]},
         "live": connected is not None,
         "participant_count": len(connected) if connected else 0,
         "participants": [
@@ -270,9 +288,9 @@ def _tile(
 
 @dataclass(frozen=True)
 class Guest:
-    """An anonymous guest, chess or rps invitee: no account, identified by the rejoin token the
-    server issued for the one session or game they joined (the token is never stored, only
-    its SHA-256, as the sockets check it)."""
+    """An anonymous guest (of a presentation or a playground), chess or rps invitee: no account,
+    identified by the rejoin token the server issued for the one session or game they joined
+    (the token is never stored, only its SHA-256, as the sockets check it)."""
 
     participant_id: Any
     name: str
@@ -287,6 +305,9 @@ select id, display_name from chess_participant
 union all
 select id, display_name from rps_participant
  where rejoin_token_hash = $1 and hidden_at is null
+union all
+select id, name from playground_participant
+ where rejoin_token_hash = $1 and hidden_at is null and removed_at is null
 """
 
 
@@ -300,6 +321,7 @@ async def build_guest_home(
 ) -> dict[str, Any]:
     """FR-11: only the session or game this guest joined; no count, no idle list."""
     rows = await conn.fetch(_VISIBLE, None, guest.participant_id)
+    rows += await conn.fetch(_PLAYGROUNDS, None, guest.participant_id, False, list(live))
     return {
         "user": {"first_name": None, "display_name": None, "username": guest.name},
         "live_participant_count": None,

@@ -13,7 +13,8 @@ import type { ChatMessage } from "../api/types";
 import { useMe } from "../auth/useMe";
 import { apiPath, BASE } from "../base";
 import { type SendResult, useChat } from "../chat/useChat";
-import { ChatPane } from "../components/ChatPane";
+import { ChatColumn, useChatDock } from "../components/ChatColumn";
+import type { ChatPaneProps } from "../components/ChatPane";
 import { PresenceList } from "../components/PresenceList";
 import { NotFound } from "../pages/NotFound";
 import { AppHeader } from "../ui/AppHeader";
@@ -23,7 +24,6 @@ import { EmptyState } from "../ui/EmptyState";
 import { Hud } from "../ui/Hud";
 import { InlineMessage } from "../ui/InlineMessage";
 import { CopyInviteButton } from "../ui/InviteLink";
-import { Inspector } from "../ui/Panels";
 import { Sidebar, SidebarSection } from "../ui/Sidebar";
 import { TextField } from "../ui/TextField";
 import { Window } from "../ui/Window";
@@ -297,15 +297,13 @@ export function LearningSessionWindow({ createSocket }: Props) {
           dispatch={dispatch}
           readOnly={false}
           onSend={(message) => socket.send(message)}
-          chat={
-            <ChatPane
-              messages={chat.messages}
-              readOnly={false}
-              send={chat.send}
-              canRemove={chat.canRemove}
-              remove={removeMessage}
-            />
-          }
+          chat={{
+            messages: chat.messages,
+            readOnly: false,
+            send: chat.send,
+            canRemove: chat.canRemove,
+            remove: removeMessage,
+          }}
           toolbarEnd={toolbarEnd}
         />
         {/* Signed in, reactivating joins at once (spec 012 FR-1): its Hud outlives the join. */}
@@ -321,15 +319,13 @@ export function LearningSessionWindow({ createSocket }: Props) {
         dispatch={dispatch}
         readOnly
         onSend={() => undefined}
-        chat={
-          <ChatPane
-            messages={staleChat}
-            readOnly
-            send={() => Promise.resolve<SendResult>("session_stale")}
-            canRemove={chat.canRemove}
-            remove={removeMessage}
-          />
-        }
+        chat={{
+          messages: staleChat,
+          readOnly: true,
+          send: () => Promise.resolve<SendResult>("session_stale"),
+          canRemove: chat.canRemove,
+          remove: removeMessage,
+        }}
         banner={
           <Banner
             tone="warning"
@@ -441,7 +437,7 @@ interface SessionViewProps {
   /** Stale: every step read-only. */
   readOnly: boolean;
   onSend(message: LearnClientMessage): void;
-  chat: ReactNode;
+  chat: ChatPaneProps;
   banner?: ReactNode;
   toolbarEnd: ReactNode;
 }
@@ -465,6 +461,7 @@ function SessionView({
     window.location.origin,
   ).toString();
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const dock = useChatDock();
   const viewed = state.steps.find((s) => s.position === state.viewing);
   // Looking back, a completed session and a stale one submit nothing (FR-15, FR-26, FR-27).
   const stepReadOnly = readOnly || state.completed || state.viewing !== state.current;
@@ -496,11 +493,7 @@ function SessionView({
         </AppHeader>
       }
       banner={banner}
-      inspector={
-        <Inspector open label="Chat">
-          {chat}
-        </Inspector>
-      }
+      inspector={<ChatColumn chat={{ ...chat, visible: dock.pin.pinned }} {...dock} />}
     >
       <div className={styles.main}>
         {state.completed && state.summary && (

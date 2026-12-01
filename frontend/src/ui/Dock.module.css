@@ -210,7 +210,8 @@ a.current:hover {
 }
 
 .zone:hover .disabled,
-.dock:hover .disabled {
+.dock:hover .disabled,
+.dock:has(:focus-visible) .disabled {
   opacity: 0.5;
 }
 

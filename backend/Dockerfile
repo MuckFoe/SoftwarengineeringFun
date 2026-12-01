@@ -25,6 +25,8 @@ COPY backend/app ./app
 COPY --from=frontend-builder /frontend/dist /app/frontend/dist
 COPY seed /app/seed
 COPY lessons /app/lessons
+# Spec 023: the sample projects the app uploads to the playground machine.
+COPY playground/samples /app/playground/samples
 
 EXPOSE 8000
 # The venv's own uvicorn, not `uv run`: the latter re-resolves (and, for this frozen,

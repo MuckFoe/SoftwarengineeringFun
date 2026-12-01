@@ -1,0 +1,13 @@
+# What the key may do is limited by its authorized_keys line, as on the real machine;
+# nothing here forbids forwarding, so the tests see that line work.
+HostKey /etc/ssh/ssh_host_ed25519_key
+AllowUsers playground
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+AllowAgentForwarding yes
+AllowTcpForwarding yes
+PrintMotd no
+Subsystem sftp internal-sftp
+# Tests present wrong keys and drop links on purpose; a penalised source would fail the next test.
+PerSourcePenalties no

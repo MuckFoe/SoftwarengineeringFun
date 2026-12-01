@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -35,11 +36,14 @@ describe("Tabs", () => {
     expect(screen.getAllByRole("tab")).toHaveLength(3);
   });
 
-  it("FR-4: 56px bar, 2px underline, nav tokens", () => {
-    expect(css).toMatch(/height:\s*56px|min-height:\s*56px|var\(--space-56\)/);
-    expect(css).toMatch(/2px solid var\(--nav-active\)/);
-    expect(css).toMatch(/var\(--nav-idle\)/);
-    expect(css).toMatch(/var\(--nav-active\)/);
+  it("constitution-ui 6, 12a: pill tabs, with no page styling them of its own", () => {
+    const tab = css.match(/\.ui-tab \{[^}]*\}/)?.[0] ?? "";
+    expect(tab).toContain("border-radius: var(--radius-pill)");
+    expect(css).not.toContain("border-bottom");
+    const styled = readdirSync("src", { recursive: true, encoding: "utf8" }).filter(
+      (path) => path.endsWith(".css") && readFileSync(`src/${path}`, "utf8").includes("ui-tab"),
+    );
+    expect(styled).toEqual(["ui/tabs.css"]);
   });
 
   it("optional icon renders", () => {

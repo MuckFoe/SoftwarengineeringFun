@@ -124,3 +124,16 @@ services:
       interval: 1s
       timeout: 3s
       retries: 30
+
+  # Spec 023: the playground machine, a Docker host reached over SSH. Privileged because it runs
+  # its own Docker. Keys and base images come from scripts/playground-test-keys.sh, which must run
+  # first. The api container reaches it through host.docker.internal.
+  # TEST_PLAYGROUND_SSH_PORT (default 58422) is the host port.
+  playground-machine:
+    build: backend/tests/playground-machine
+    privileged: true
+    init: true
+    volumes:
+      - ./backend/tests/playground-machine/.state/machine:/playground-state:ro
+    ports:
+      - "127.0.0.1:${TEST_PLAYGROUND_SSH_PORT:-58422}:22"

@@ -1,0 +1,90 @@
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  padding: var(--space-24) var(--page-margin) calc(var(--dock-height) + var(--space-48));
+}
+
+.start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-16);
+}
+
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 var(--space-4);
+  font-family: var(--font-copy);
+  font-size: var(--fs-copy-2);
+  line-height: var(--lh-copy-2);
+  color: var(--text);
+}
+
+.table thead th {
+  padding: var(--space-8) var(--space-12);
+  text-align: left;
+  font-weight: 700;
+  color: var(--text-interactive);
+}
+
+.table td,
+.table tbody th {
+  padding: var(--space-8) var(--space-12);
+  background: var(--surface-2);
+}
+
+.table tbody th {
+  border-radius: var(--radius-pill) 0 0 var(--radius-pill);
+}
+
+.table tbody td:last-child {
+  border-radius: 0 var(--radius-pill) var(--radius-pill) 0;
+}
+
+.table tbody tr:hover > * {
+  background: var(--surface-3);
+}
+
+.titleCell {
+  text-align: left;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.host {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.state {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  white-space: nowrap;
+}
+
+.tag {
+  padding: var(--space-4) var(--space-12);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.link {
+  color: var(--text-interactive);
+  text-decoration: none;
+  transition: color var(--motion-fast) ease;
+}
+
+.link:hover,
+.link:active {
+  color: var(--accent);
+}
+
+.link:focus-visible {
+  outline: var(--bw-focus) solid var(--focus);
+  outline-offset: var(--bw-2);
+}

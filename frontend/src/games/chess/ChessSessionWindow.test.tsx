@@ -279,7 +279,7 @@ describe("ChessSessionWindow", () => {
     stub({ signedIn: true });
     renderWindow();
     await joined();
-    expect(await screen.findByRole("complementary", { name: "Chat" })).toBeTruthy();
+    expect(await screen.findByRole("region", { name: "Chat" })).toBeTruthy();
     expect(screen.getByRole("textbox", { name: /message/i })).toBeTruthy();
   });
 

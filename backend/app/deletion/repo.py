@@ -49,6 +49,7 @@ _HOST_SQL: dict[str, str] = {
           from presentation_session ps
           join presentation_participant p on p.id = ps.host_participant_id
          where ps.id = $1""",
+    "playground": "select host_account_id from playground_session where id = $1",
 }
 
 # FR-6, plan.md "Purge order": foreign-key order, every statement filtered by the session.
@@ -99,6 +100,13 @@ _PURGE_SQL: dict[str, tuple[str, ...]] = {
         "delete from rps_chat_message where session_id = $1",
         "delete from rps_participant where session_id = $1",
         "delete from rps_session where id = $1",
+    ),
+    # Never `playground_event`: the record outlives its session (023 FR-21).
+    "playground": (
+        "delete from playground_chat_message where session_id = $1",
+        "delete from playground_participant where session_id = $1",
+        "delete from playground_invite where session_id = $1",
+        "delete from playground_session where id = $1",
     ),
 }
 

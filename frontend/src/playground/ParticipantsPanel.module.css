@@ -1,0 +1,74 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  color: var(--text);
+  font-family: var(--font-copy);
+  font-size: var(--fs-copy-dense);
+  line-height: var(--lh-copy-dense);
+}
+
+.note {
+  margin: 0;
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--radius-card);
+  background: var(--surface-2);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  border-radius: var(--radius-card);
+  list-style: none;
+}
+
+.list:focus-visible {
+  outline: var(--bw-focus) solid var(--focus);
+}
+
+/* As in a presentation session (constitution-ui 12a). */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-8);
+  min-height: 24px;
+  padding: var(--space-4) var(--space-12);
+  color: var(--text-interactive);
+  font-size: var(--fs-copy-2);
+  line-height: var(--lh-copy-2);
+}
+
+.dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-max);
+}
+
+.name {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-8);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.role {
+  flex: none;
+  color: var(--text);
+}
+
+.actions {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.text {
+  margin: 0;
+  color: var(--text);
+}

@@ -1,0 +1,79 @@
+/* Shared terminal (spec 023 task 15). The frame takes the space it is given and never scrolls,
+   so its size is what a typist's terminal fits; the viewport inside scrolls for the others. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+  block-size: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: var(--term-bg);
+  color: var(--text);
+}
+
+.frame {
+  position: relative;
+  flex: 1;
+  min-block-size: 0;
+  margin: var(--space-12) var(--space-12) var(--space-8);
+}
+
+/* Around the card, with its corners. */
+.panel:focus-within {
+  outline: var(--bw-2) solid var(--focus);
+}
+
+.viewport {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+}
+
+.host {
+  inline-size: 100%;
+  block-size: 100%;
+  font-family: var(--font-mono);
+  font-size: var(--fs-copy-1);
+}
+
+/* As wide as its columns, so its own scroll bar stays beside the text. */
+.host :global(.xterm) {
+  inline-size: max-content;
+}
+
+/* The scroll bar lies over the last columns unless given the 14px the fit add-on keeps for it. */
+.host :global(.xterm .xterm-scrollable-element) {
+  padding-inline-end: 14px;
+}
+
+/* xterm fades it in and out. */
+@media (prefers-reduced-motion: reduce) {
+  .host :global(.xterm .xterm-scrollable-element > .scrollbar.scrollbar) {
+    transition: none;
+  }
+}
+
+.host :global(.xterm .xterm-viewport) {
+  background: var(--term-bg);
+}
+
+.host :global(.xterm .composition-view) {
+  background: var(--term-bg);
+  color: var(--term-fg);
+}
+
+.notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-16);
+  padding: var(--space-8) var(--space-16);
+  background: var(--surface-2);
+  font: var(--fs-copy-2) / var(--lh-copy-2) var(--font-copy);
+}
+
+/* Keeps its line, so a name coming and going moves nothing. */
+.typing {
+  min-block-size: var(--lh-copy-2);
+  margin-inline-start: auto;
+}

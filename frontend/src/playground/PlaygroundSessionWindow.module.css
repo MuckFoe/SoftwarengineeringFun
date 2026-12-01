@@ -1,0 +1,118 @@
+/* A playground session (spec 023 task 27). Nothing here boxes or clips the shared parts: header,
+   chat column and join card look as on the other session pages. */
+
+/* Only for finding the panels; it makes no box. */
+.root {
+  display: contents;
+}
+
+.title {
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-display);
+  font-size: var(--fs-h4);
+  line-height: var(--lh-h4);
+  font-weight: 700;
+  font-stretch: calc(var(--wdth-display) * 1%);
+}
+
+.announcements {
+  position: absolute;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.terminals {
+  height: 100%;
+  min-height: 0;
+}
+
+/* The browser and the participants scroll here, within their panels. */
+.browser,
+.people {
+  box-sizing: border-box;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.browser {
+  /* A page ends above the dock's nub, as the game boards do. */
+  padding: var(--space-8) var(--space-12) calc(var(--dock-height) / 2 + var(--space-8));
+}
+
+.people {
+  height: 100%;
+  padding: var(--space-4) 0;
+}
+
+.browser:focus-visible,
+.people:focus-visible {
+  outline: var(--bw-focus) solid var(--focus);
+  outline-offset: calc(-1 * var(--bw-focus));
+}
+
+.loading {
+  padding: var(--space-24);
+  color: var(--text);
+}
+
+.joinCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  width: min(360px, calc(100% - 2 * var(--space-16)));
+  margin: var(--space-48) auto;
+  padding: var(--space-24);
+  border-radius: var(--radius-card);
+  background: var(--surface-2);
+}
+
+.joinTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-h4);
+  line-height: var(--lh-h4);
+  font-weight: 700;
+  font-stretch: calc(var(--wdth-display) * 1%);
+}
+
+.joinSubtitle {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-copy);
+  font-size: var(--fs-copy-2);
+  line-height: var(--lh-copy-2);
+}
+
+.joinForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.joinActions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.homeLink {
+  color: var(--action-primary-fill);
+  transition: color var(--motion-fast) ease;
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+}
+
+.homeLink:hover {
+  text-decoration: underline;
+}
+
+.homeLink:focus-visible {
+  outline: var(--bw-focus) solid var(--focus);
+  outline-offset: 2px;
+}

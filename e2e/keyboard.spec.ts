@@ -361,7 +361,8 @@ test.describe("keyboard only, Windows/Linux keys", () => {
     await expect(search).toHaveValue("");
     await expect(rows.nth(2)).toBeVisible(); // the full list is back before the next shortcut
 
-    // Create.
+    // Create. The shortcut exists once the page knows the account is an editor's, as the button does.
+    await expect(page.getByRole("button", { name: "New problem" })).toBeVisible();
     await page.keyboard.press("Control+Alt+n");
     const created = page.getByRole("dialog", { name: "New problem" });
     await expect(created).toBeVisible();

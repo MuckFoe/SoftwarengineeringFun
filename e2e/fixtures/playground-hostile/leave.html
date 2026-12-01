@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Hostile page that leaves</title></head>
+<body>
+<script>
+// Navigates its own frame to `to`, in the way `kind` says. `#stay` cannot change anything.
+const query = new URLSearchParams(location.search);
+const to = query.get("to");
+const add = (parent, name, attributes) => {
+  const element = Object.assign(document.createElement(name), attributes);
+  parent.append(element);
+  return element;
+};
+({
+  location() {
+    location.href = to;
+  },
+  meta() {
+    const meta = document.createElement("meta");
+    meta.httpEquiv = "refresh";
+    meta.content = `0;url=${to}`;
+    document.head.append(meta);
+  },
+  base() {
+    // "<base>" for a relative link, then the link.
+    const url = new URL(to);
+    add(document.head, "base", { href: `${url.origin}/` });
+    add(document.body, "a", { href: url.pathname.slice(1) + url.search }).click();
+  },
+  link() {
+    add(document.body, "a", { href: to }).click();
+  },
+  get() {
+    const form = add(document.body, "form", { action: to });
+    for (const [name, value] of new URL(to).searchParams) add(form, "input", { name, value });
+    form.submit();
+  },
+  post() {
+    add(document.body, "form", { action: to, method: "post" }).submit();
+  },
+})[query.get("kind")]();
+</script>
+</body>
+</html>

@@ -14,6 +14,7 @@ const KIND_LABEL: Record<RecentSession["kind"], string> = {
   presentation: "Presentation",
   chess: "Chess",
   rps: "Rock Paper Siege",
+  playground: "Playground",
 };
 
 const KIND_ICON: Record<RecentSession["kind"], IconName> = {
@@ -22,6 +23,7 @@ const KIND_ICON: Record<RecentSession["kind"], IconName> = {
   presentation: "people",
   chess: "play",
   rps: "play",
+  playground: "container",
 };
 
 const KIND_ROUTE: Record<RecentSession["kind"], string> = {
@@ -30,6 +32,7 @@ const KIND_ROUTE: Record<RecentSession["kind"], string> = {
   presentation: "/present/s/",
   chess: "/games/chess/s/",
   rps: "/games/rps/s/",
+  playground: "/playground/s/",
 };
 
 /** "just now", "5 minutes ago", "1 day ago": how long ago, in the largest whole unit. */

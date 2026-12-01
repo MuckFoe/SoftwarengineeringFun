@@ -1,10 +1,12 @@
 import { type CSSProperties, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router";
+import type { Me } from "../api/types";
+import { useMe } from "../auth/useMe";
 import styles from "./Dock.module.css";
 import { Icon, type IconName } from "./Icon";
 
 export interface DockItem {
-  key: "home" | "problems" | "learn" | "present" | "games";
+  key: "home" | "problems" | "learn" | "present" | "games" | "playground";
   label: string;
   to: string;
   icon: IconName;
@@ -17,7 +19,10 @@ export const DOCK_ITEMS: readonly DockItem[] = [
   { key: "learn", label: "Learn", to: "/learn", icon: "doc" },
   { key: "present", label: "Present", to: "/present", icon: "people" },
   { key: "games", label: "Games", to: "/games", icon: "play" },
+  { key: "playground", label: "Playground", to: "/playground", icon: "container" },
 ];
+
+const PLAYGROUND_REASON = "Only admins can start a playground";
 
 interface Props {
   /** Items the caller says the user may not use, each with the reason shown to assistive tech. */
@@ -34,13 +39,31 @@ function currentKey(pathname: string): DockItem["key"] | undefined {
   return pathname.startsWith("/s/") ? "problems" : undefined;
 }
 
+/** A signed-out visitor who holds a seat in a chess game, or is opening an invite to one. */
+function isChessInvitee(pathname: string): boolean {
+  if (under(pathname, "/games/chess/s")) return true;
+  try {
+    return Object.keys(localStorage).some((key) => key.startsWith("chess:"));
+  } catch {
+    return false; // Storage blocked.
+  }
+}
+
+/**
+ * The playground entry is an admin's; everyone else sees why it isn't theirs (spec 023 FR-23).
+ * A chess invitee learns nothing of it, and neither does a viewer who isn't known (yet).
+ */
+function playgroundEntry(me: Me | null, pathname: string): "open" | "disabled" | "none" {
+  if (!me) return "none";
+  if (!me.signed_in) return isChessInvitee(pathname) ? "none" : "disabled";
+  return me.roles.includes("admin") ? "open" : "disabled";
+}
+
 /** Where the sliding "you are here" pill sits: the current item's box inside the dock. */
 interface Spot {
   x: number;
   width: number;
 }
-
-const MIDDLE = (DOCK_ITEMS.length - 1) / 2;
 
 /**
  * Overlay dock at the bottom with the main areas (spec 016 FR-16). At rest it is a small glowing
@@ -48,13 +71,22 @@ const MIDDLE = (DOCK_ITEMS.length - 1) / 2;
  * ripple in from the middle. A pill slides under the current area when the route changes.
  */
 export function Dock({ disabled = {} }: Props) {
-  const current = currentKey(useLocation().pathname);
+  const { pathname } = useLocation();
+  const current = currentKey(pathname);
+  const viewer = useMe();
+  const playground = playgroundEntry(viewer.status === "ready" ? viewer.me : null, pathname);
+  const items =
+    playground === "none" ? DOCK_ITEMS.filter((item) => item.key !== "playground") : DOCK_ITEMS;
+  const reasons =
+    playground === "disabled" ? { playground: PLAYGROUND_REASON, ...disabled } : disabled;
+  const count = items.length;
+  const middle = (count - 1) / 2;
   const nav = useRef<HTMLElement>(null);
   const [spot, setSpot] = useState<Spot | null>(null);
   // The first placement doesn't slide in from nowhere; later route changes glide.
   const [placed, setPlaced] = useState(false);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure when the route's current area changes
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-measure when the route's current area or the set of items changes
   useLayoutEffect(() => {
     const el = nav.current;
     if (!el) return;
@@ -70,7 +102,7 @@ export function Dock({ disabled = {} }: Props) {
       cancelAnimationFrame(frame);
       observer?.disconnect();
     };
-  }, [current]);
+  }, [current, count]);
 
   const indicator: CSSProperties | undefined = spot
     ? ({ "--spot-x": `${spot.x}px`, "--spot-w": `${spot.width}px` } as CSSProperties)
@@ -88,9 +120,9 @@ export function Dock({ disabled = {} }: Props) {
           data-placed={placed ? "" : undefined}
           aria-hidden="true"
         />
-        {DOCK_ITEMS.map((item, index) => {
-          const ripple = { "--ripple": Math.abs(index - MIDDLE) } as CSSProperties;
-          const reason = disabled[item.key];
+        {items.map((item, index) => {
+          const ripple = { "--ripple": Math.abs(index - middle) } as CSSProperties;
+          const reason = reasons[item.key];
           const inner = (
             <>
               <Icon name={item.icon} />

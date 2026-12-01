@@ -39,6 +39,8 @@ export const iconMap = {
   circle: { audi: "circle", lucide: "circle" },
   eraser: { audi: "brush", lucide: "eraser" },
   undo: { audi: "replay", lucide: "undo-2" },
+  // Docker playground (spec 023).
+  container: { audi: "package", lucide: "container" },
 } as const satisfies Record<string, { audi: string; lucide: string }>;
 
 export type BrandIconName = keyof typeof iconMap;

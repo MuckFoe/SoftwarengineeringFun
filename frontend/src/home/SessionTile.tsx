@@ -32,7 +32,9 @@ export function SessionTile({
   preview?: string | null;
   onOpen: (sessionId: string) => void;
 }) {
-  const lazy = usePreview(tile.id, tile.has_preview, tile.live, preview === undefined);
+  // Only coding tiles show one; a playground's terminals are never asked for (spec 023 FR-22).
+  const enabled = tile.kind === "coding" && preview === undefined;
+  const lazy = usePreview(tile.id, tile.has_preview, tile.live, enabled);
   const shown = preview === undefined ? lazy : preview;
   return (
     <button

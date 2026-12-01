@@ -40,10 +40,11 @@ def live_session_ids(
     presentation: dict[Any, Any],
     chess: dict[Any, Any],
     rps: dict[Any, Any] | None = None,
+    playground: dict[Any, Any] | None = None,
 ) -> dict[str, set[Any]]:
     """Spec 016 FR-2, FR-5: per kind, the ids of sessions whose in-memory hub has at least one
     connected participant. Coding and learning share one hub registry (ids are unique).
-    Spec 021: rps sessions from `rps_hubs`."""
+    Spec 021: rps sessions from `rps_hubs`. Spec 023: the playground's live sessions."""
 
     def connected(hubs: dict[Any, Any]) -> set[Any]:
         return {sid for sid, h in hubs.items() if h.connections}
@@ -55,6 +56,7 @@ def live_session_ids(
         "presentation": connected(presentation),
         "chess": connected(chess),
         "rps": connected(rps or {}),
+        "playground": connected(playground or {}),
     }
 
 
@@ -74,6 +76,8 @@ union all select 'learning', invite_id, id from learning_session where invite_id
 union all select 'presentation', invite_id, id from presentation_session where invite_id = any($1)
 union all select 'chess', invite_id, id from chess_session where invite_id = any($1)
 union all select 'rps', invite_id, id from rps_session where invite_id = any($1)
+union all select 'playground', invite_id, session_id from playground_invite
+           where invite_id = any($1)
 """
 
 
@@ -92,6 +96,7 @@ async def my_sessions(request: Request, user: Account, conn: Conn) -> list[dict[
         present_hub._hubs,  # noqa: SLF001
         getattr(request.app.state, "chess_hubs", {}),
         getattr(request.app.state, "rps_hubs", {}),
+        request.app.state.playground._live,  # noqa: SLF001
     )
     ids: dict[tuple[str, str], Any] = {}
     if rows and any(live.values()):

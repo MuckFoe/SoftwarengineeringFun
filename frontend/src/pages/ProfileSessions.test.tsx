@@ -70,6 +70,25 @@ const R1: RecentSession = {
   title: "Rock Paper Siege with Sam",
 };
 
+// 023: the caller is an admin who hosts one playground and may delete it.
+const D1: RecentSession = {
+  kind: "playground",
+  invite_id: "d1invite",
+  title: "Docker playground",
+  last_activity_at: ago(HOUR),
+  stale: false,
+  hosted_by_me: true,
+  can_delete: true,
+};
+// 023: a guest of somebody else's playground, who may not delete it.
+const D2: RecentSession = {
+  ...D1,
+  invite_id: "d2invite",
+  title: "Networks and volumes",
+  hosted_by_me: false,
+  can_delete: false,
+};
+
 function stubServer(sessions: RecentSession[], me?: Me, deleteResponse?: () => Response) {
   const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(String(input), "http://localhost");
@@ -132,6 +151,24 @@ describe("ProfileSessions", () => {
         .getByRole("link", { name: R1.title })
         .getAttribute("href"),
     ).toBe("/games/rps/s/r1invite");
+  });
+
+  it("023 FR-24: playground sessions are listed with kind, link, date and whether they are yours", async () => {
+    renderSessions([D1, D2]);
+    const rows = await bodyRows();
+    expect(rows).toHaveLength(2);
+    for (const [row, d] of [
+      [rows[0] as HTMLElement, D1],
+      [rows[1] as HTMLElement, D2],
+    ] as const) {
+      const cells = within(row).getAllByRole("cell");
+      expect(cells[0]?.textContent).toBe("Playground");
+      expect(within(row).getByRole("link", { name: d.title }).getAttribute("href")).toBe(
+        `/playground/s/${d.invite_id}`,
+      );
+      expect(within(row).getByText("1 hour ago").getAttribute("dateTime")).toBe(d.last_activity_at);
+      expect(within(row).queryByText("Hosted by you") !== null).toBe(d.hosted_by_me);
+    }
   });
 
   it("FR-2: lists P1, L1, S1 in the given order with kind, title, last activity and status", async () => {
@@ -311,6 +348,26 @@ describe("ProfileSessions", () => {
       "You can no longer delete “Graphs talk”.",
     );
     expect(screen.getByRole("link", { name: "Graphs talk" })).toBeTruthy();
+  });
+
+  it("023 FR-24: only a deletable playground has Delete, which asks first and then deletes", async () => {
+    const fetchMock = renderSessions([D1, D2]);
+    await bodyRows();
+    expect(screen.queryByRole("button", { name: `Delete ${D2.title}` })).toBeNull();
+    expect(screen.getByRole("button", { name: `Hide ${D2.title}` })).toBeTruthy();
+
+    const { dialog } = await openDelete(D1.title);
+    expect(dialog.textContent).toContain("This deletes the session for everyone.");
+    expect(deleteCalls(fetchMock)).toHaveLength(0);
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(screen.queryByRole("link", { name: D1.title })).toBeNull());
+    expect(deleteCalls(fetchMock)).toHaveLength(1);
+    expect(new URL(String(deleteCalls(fetchMock)[0]?.[0]), "http://localhost").pathname).toBe(
+      "/api/me/sessions/playground/d1invite",
+    );
+    expect(screen.getByRole("status").textContent).toBe(`Deleted ${D1.title}`);
+    expect(screen.getByRole("link", { name: D2.title })).toBeTruthy();
   });
 
   it("shows an empty state when there are no sessions", async () => {

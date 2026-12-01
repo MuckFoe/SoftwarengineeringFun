@@ -1,0 +1,25 @@
+/* The dialogs of a playground session's controls (spec 023 task 30). */
+
+.actions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.action {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+
+.text {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-copy);
+  font-size: var(--fs-copy-dense);
+  line-height: var(--lh-copy-dense);
+}

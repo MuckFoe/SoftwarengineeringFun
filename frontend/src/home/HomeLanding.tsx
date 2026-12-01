@@ -12,6 +12,7 @@ const KIND_ROUTE = {
   coding: "/s/",
   learning: "/learn/s/",
   presentation: "/present/s/",
+  playground: "/playground/s/",
 } as const;
 
 /** Spec 021 FR-25: a game tile opens its own game's route; tiles without `game` are chess. */
@@ -51,8 +52,8 @@ function FedHome({ token }: { token: string | null }) {
 
 function HomeView({ snapshot, notice }: { snapshot: HomeSnapshot; notice?: string }) {
   const navigate = useNavigate();
-  const open = (path: string, invite: string | undefined) =>
-    invite && navigate(`${path}${encodeURIComponent(invite)}`);
+  const open = (path: string | undefined, invite: string | undefined) =>
+    path && invite && navigate(`${path}${encodeURIComponent(invite)}`);
   return (
     <Window toolbar={<AppHeader label="Home" />}>
       <HomeScreen

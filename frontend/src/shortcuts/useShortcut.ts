@@ -52,6 +52,8 @@ class ShortcutRuntime {
 
   onKeyDown = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.isComposing) return;
+    // Every key but a Command one belongs to the program in a terminal one may type in (023).
+    if (!e.metaKey && e.target instanceof Element && e.target.closest("[data-owns-keys]")) return;
     if (e.key === "Enter" && !e.metaKey && !e.ctrlKey && !e.altKey && handlesOwnReturn(e.target)) {
       return;
     }

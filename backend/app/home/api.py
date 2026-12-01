@@ -2,6 +2,7 @@
 account is the cookie's `sub`, never a parameter."""
 
 import uuid
+from collections.abc import Mapping
 from typing import Annotated, Any
 
 import asyncpg
@@ -12,6 +13,7 @@ from app.auth.deps import User, current_user
 from app.games.chess.hub import ChessHub
 from app.home import service
 from app.home.preview import may_open, preview
+from app.playground.service import LiveSession
 from app.present import hub as present_hub
 from app.sessions import hub as session_hub
 from app.sessions.api import get_conn
@@ -23,11 +25,18 @@ Conn = Annotated[asyncpg.Connection, Depends(get_conn)]
 
 def connected_now(
     rps_hubs: dict[Any, ChessHub] | None = None,
+    playgrounds: Mapping[uuid.UUID, LiveSession] | None = None,
 ) -> dict[Any, list[service.Connected]]:
     """Session id -> its connected participants, across the coding/learning, the
-    presentation and the Rock Paper Siege hub registries (ids are unique across them)."""
+    presentation, the Rock Paper Siege and the playground registries (ids are unique across
+    them)."""
     live: dict[Any, list[service.Connected]] = {}
-    for registry in (session_hub._hubs, present_hub._hubs, rps_hubs or {}):  # noqa: SLF001
+    for registry in (
+        session_hub._hubs,  # noqa: SLF001
+        present_hub._hubs,  # noqa: SLF001
+        rps_hubs or {},
+        playgrounds or {},
+    ):
         for session_id, hub in registry.items():
             if hub.connections:
                 live[session_id] = [
@@ -55,8 +64,10 @@ Viewer = Annotated[tuple[User | None, service.Guest | None], Depends(viewer)]
 @router.get("")
 async def home(request: Request, who: Viewer, conn: Conn) -> dict[str, Any]:
     """FR-1, FR-3, FR-8, FR-10: the home snapshot; FR-11: reduced for a guest or invitee.
-    Spec 021 FR-25: rps tiles take live state and avatars from `app.state.rps_hubs`."""
-    live = connected_now(getattr(request.app.state, "rps_hubs", {}))
+    Spec 021 FR-25: rps tiles take live state and avatars from `app.state.rps_hubs`.
+    Spec 023 FR-22: playground tiles take theirs from `app.state.playground`."""
+    state = request.app.state
+    live = connected_now(getattr(state, "rps_hubs", {}), state.playground.live_sessions)
     user, guest = who
     if user is None:
         assert guest is not None  # noqa: S101

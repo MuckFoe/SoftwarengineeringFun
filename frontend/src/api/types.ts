@@ -25,7 +25,7 @@ export type Me =
 
 /** One row of GET /api/me/sessions (spec 012 FR-2), newest activity first. */
 export interface RecentSession {
-  kind: "coding" | "learning" | "presentation" | "chess" | "rps";
+  kind: "coding" | "learning" | "presentation" | "chess" | "rps" | "playground";
   invite_id: string;
   title: string;
   last_activity_at: string;
@@ -590,9 +590,10 @@ export interface SessionTile {
   id: string;
   /** The invite the session's route takes (/s/:invite and its kin). */
   invite_id: string;
-  kind: "coding" | "learning" | "presentation";
+  kind: "coding" | "learning" | "presentation" | "playground";
   title: string;
-  host: { id: string; name: string };
+  /** The id is null for a playground whose host never joined it. */
+  host: { id: string | null; name: string };
   live: boolean;
   participant_count: number;
   participants: HomeParticipant[];

@@ -579,6 +579,28 @@ async def test_nfr5_fr9_tests_reach_only_editors(
             rps_ws.receive_json()
     assert closed.value.code == 4404
 
+    # Spec 023 playground routes hold no problem data; swept for coverage. Only admins may start,
+    # list or control; the rest answer not-found for an invite that does not exist.
+    play = "/api/playground/sessions"
+    ps = play + "/{invite}"
+    gone = play + "/no-such"
+    for path in ("/api/playground/status", play, "/api/playground/events"):
+        assert sweep.http(("GET", path), client.get(path)).status_code == 403
+    assert sweep.http(("POST", play), client.post(play)).status_code == 403
+    sweep.http(("GET", ps), client.get(gone))
+    sweep.http(("GET", ps + "/chat"), client.get(gone + "/chat"))
+    sweep.http(("DELETE", ps + "/chat/{message_id}"), client.delete(gone + "/chat/1"))
+    sweep.http(("DELETE", ps), client.delete(gone))
+    sweep.http(("POST", ps + "/connect"), client.post(gone + "/connect", json={"take_over": True}))
+    for action in ("/reactivate", "/disconnect", "/reset", "/samples/restore", "/invite"):
+        refused_action = sweep.http(("POST", ps + action), client.post(gone + action))
+        assert refused_action.status_code in (403, 404)
+    sweep.routes_hit.add(("WS", ps + "/ws"))
+    with client.websocket_connect(gone + "/ws?name=Ada") as play_ws:
+        with pytest.raises(WebSocketDisconnect) as closed:
+            play_ws.receive_json()
+    assert closed.value.code == 4404
+
     # Spec 012 account routes hold no problem data; swept for coverage. Signed in only (not
     # editor-only): the anonymous observer gets 401, plain1 its own (empty) rows.
     signed_in_status = 200 if observer == "plain1" else 401

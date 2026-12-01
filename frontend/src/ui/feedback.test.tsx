@@ -95,6 +95,12 @@ describe("Banner", () => {
     expect(screen.getByRole("button", { name: "Reactivate" })).toBeTruthy();
     expect(banner.querySelector(".icon[data-icon]")).not.toBeNull();
   });
+
+  it("is no live region when the page announces its text itself", () => {
+    render(<Banner quiet>Not connected.</Banner>);
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByText("Not connected.")).toBeTruthy();
+  });
 });
 
 describe("EmptyState", () => {

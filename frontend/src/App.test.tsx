@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
@@ -81,6 +81,17 @@ describe("App routing", () => {
     renderRoute("/present/s/abc");
     // The stub has no such session, so the session window says so.
     expect(await screen.findByText("Session not found")).toBeTruthy();
+  });
+
+  it("/playground is the playground area, for admins only (spec 023 AC-23)", async () => {
+    stubServer(["admin"]);
+    renderRoute("/playground");
+    expect(await screen.findByRole("toolbar", { name: "Playground" })).toBeTruthy();
+    cleanup();
+
+    stubServer(["editor"]);
+    renderRoute("/playground");
+    expect(await screen.findByRole("heading", { name: "You can't do this" })).toBeTruthy();
   });
 
   it("/problems renders ProblemsWindow with no sheet open", async () => {
@@ -214,7 +225,7 @@ describe("App dock (016 FR-16)", () => {
     expect(cur?.getAttribute("aria-label") ?? null).toBe(current);
   });
 
-  it("disables nothing: every area is reachable for a guest today", async () => {
+  it("disables only the playground for a guest: every other area is reachable (023 AC-23)", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) =>
@@ -223,7 +234,13 @@ describe("App dock (016 FR-16)", () => {
     );
     renderRoute("/games");
     const nav = await screen.findByRole("navigation", { name: "Areas" });
-    expect(nav.querySelectorAll('[aria-disabled="true"]')).toHaveLength(0);
+    await waitFor(() =>
+      expect(
+        [...nav.querySelectorAll('[aria-disabled="true"]')].map((el) =>
+          el.getAttribute("aria-label"),
+        ),
+      ).toEqual(["Playground"]),
+    );
   });
 });
 

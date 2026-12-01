@@ -19,6 +19,9 @@ Part of the constitution (`memory/constitution.md`, rule 10). Binds every `spec.
 10. **Live indicator.** Live things show the quiet pulsing dot and a "Live" tag (`LiveBadge`) and no other animation.
 11. **Copy.** An invite link is always shown with a visible copy button that confirms the copy.
 12. **Assets.** Brand type, icons and logo are supplied at deploy and never enter the repo. Use the neutral fallbacks in the repository; `scripts/check-no-apple-assets.sh` must pass. Icons go through `brand/Icon`.
+12a. **Shared items look the same on every page.** Anything that appears on more than one page (chat, participants, header, invite, panels, joining, dialogs, empty and error states) is one component with one style, mounted everywhere, matching as precisely as possible: same box, tone, type, spacing, radius, states and behaviour, in both schemes and at every width. A page never restyles, wraps or re-creates a shared item; if it needs something different, the shared component changes for all pages. `plan.md` names the shared component each part uses. (Added 2026-11-30.)
+12b. **One chat window.** Every chat is `components/ChatColumn` (the coding session's look): docked to the right edge at full height, flat and square-edged, never a rounded or floating card; headed by the panel's pill bar with its pin; resizable and pinnable, with one remembered width and pin for all pages. Messages and composer are inset by `--space-12`, so nothing touches or is cut at an edge at any width; your bubbles sit right, others' left; the composer is a flat full-width band in `--surface-2`. Other content in that column (description, participants) is a panel above the chat in the same column. `ChatPane` is mounted nowhere else (`ChatColumn.test.tsx`), and `e2e/chat-window.spec.ts` compares the pages: a new page with a chat is added to both. (Added 2026-11-30.)
+12c. **Resizable panels are square-edged.** A part the user can resize has no rounded outer corners and clips nothing; rounding belongs to what is inside it (bars, bubbles, fields, cards). (Added 2026-11-30.)
 
 ## C. Always on every UI change
 
@@ -43,5 +46,6 @@ Part of the constitution (`memory/constitution.md`, rule 10). Binds every `spec.
 - [ ] Guest and invitee view defined
 - [ ] Tokens only; new tokens in light, dark and Keycloak theme
 - [ ] Primitives reused; new ones justified
+- [ ] Shared items (chat included) use the one shared component, unchanged per page
 - [ ] Dark, reduced-motion, keyboard and screen-reader behaviour stated
 - [ ] Look matrix entry and E2E tasks present

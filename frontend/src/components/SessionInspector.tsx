@@ -1,23 +1,14 @@
-import type { ReactNode, Ref } from "react";
-import { PinnableColumn } from "../ui/PinnableColumn";
-import { PinnablePanel, type PinnablePanelHandle } from "../ui/PinnablePanel";
+import type { ReactNode } from "react";
 import { SplitPane } from "../ui/SplitPane";
-import { ChatPane, type ChatPaneProps } from "./ChatPane";
+import { ChatColumn, ChatRegion, type PanelPin } from "./ChatColumn";
+import type { ChatPaneProps } from "./ChatPane";
 import { DescriptionPane } from "./DescriptionPane";
 import styles from "./SessionInspector.module.css";
 
-export type { ChatPaneProps };
+export type { ChatPaneProps, PanelPin };
 
-/** A pinned panel's header row (PinnablePanel.module.css: min-height var(--space-32)). */
-const PANEL_HEADER_PX = 32;
-
-/** One pinnable panel's state, from `usePinned` (or `useChatVisible` for the chat). */
-export interface PanelPin {
-  pinned: boolean;
-  onPinnedChange(pinned: boolean): void;
-  /** To open its peek from outside, such as a shortcut while it is unpinned. */
-  handle?: Ref<PinnablePanelHandle>;
-}
+/** The description's smallest height, px. */
+const DESCRIPTION_MIN_PX = 120;
 
 export interface SessionInspectorProps {
   /** Sanitised description HTML; undefined while unknown → the Chat region fills the area alone. */
@@ -57,11 +48,7 @@ export function SessionInspector({
   width,
   onWidthChange,
 }: SessionInspectorProps) {
-  const chatRegion = (
-    <section aria-label="Chat" className={styles.chat}>
-      <ChatPane {...chat} visible={chatVisible} />
-    </section>
-  );
+  const shownChat = { ...chat, visible: chatVisible };
   const descriptionRegion = (
     <section
       aria-label="Description"
@@ -76,64 +63,39 @@ export function SessionInspector({
   );
   // Hints already given stay visible even when the description can't be loaded (spec 020 FR-15).
   const chatOnly = descriptionHtml === undefined && !hints;
-  // The description takes the height it needs, so a usual problem reads without scrolling.
-  // The chat keeps its input, and room for a few messages once there are any. Moving the
-  // divider takes over.
-  // Pinned, each panel has a header row above its region; the minimums stay the regions' own.
-  const header = pins ? PANEL_HEADER_PX : 0;
-  const split = {
-    minTop: 120 + header,
-    minBottom: 160 + header,
-    fitTop: (chat.messages.length > 0 ? 280 : 160) + header,
-    dividerLabel: "Resize description and chat",
-  };
 
   if (pins) {
-    const chatPanel = {
-      title: "Chat",
-      icon: "chat" as const,
-      pinned: pins.chat.pinned,
-      onPinnedChange: pins.chat.onPinnedChange,
-      handle: pins.chat.handle,
-      children: chatRegion,
-    };
-    if (chatOnly) {
-      return (
-        <aside aria-label="Inspector" className={styles.single}>
-          <PinnablePanel
-            ref={chatPanel.handle}
-            edge="right"
-            size={width === undefined ? undefined : `${width}px`}
-            onResize={onWidthChange}
-            minSize={240}
-            keepFree={480}
-            resizeLabel="Resize inspector"
-            {...chatPanel}
-          />
-        </aside>
-      );
-    }
     return (
-      <PinnableColumn
-        label="Inspector"
-        top={{
-          title: "Description",
-          icon: "doc",
-          pinned: pins.description.pinned,
-          onPinnedChange: pins.description.onPinnedChange,
-          handle: pins.description.handle,
-          children: descriptionRegion,
-        }}
-        bottom={chatPanel}
-        split={split}
-        width={width === undefined ? undefined : `${width}px`}
+      <ChatColumn
+        chat={shownChat}
+        pin={pins.chat}
+        width={width}
         onWidthChange={onWidthChange}
+        top={
+          chatOnly
+            ? undefined
+            : {
+                title: "Description",
+                icon: "doc",
+                minHeight: DESCRIPTION_MIN_PX,
+                ...pins.description,
+                children: descriptionRegion,
+              }
+        }
       />
     );
   }
 
-  if (chatOnly) return chatRegion;
+  if (chatOnly) return <ChatRegion {...shownChat} />;
   return (
-    <SplitPane {...split} top={descriptionRegion} bottom={chatRegion} bottomOpen={chatVisible} />
+    <SplitPane
+      minTop={DESCRIPTION_MIN_PX}
+      minBottom={160}
+      fitTop={chat.messages.length > 0 ? 280 : 160}
+      dividerLabel="Resize description and chat"
+      top={descriptionRegion}
+      bottom={<ChatRegion {...shownChat} />}
+      bottomOpen={chatVisible}
+    />
   );
 }

@@ -69,6 +69,12 @@ services:
       HINTS_LLM_COLD_TIMEOUT_SECONDS: ${HINTS_LLM_COLD_TIMEOUT_SECONDS:-}
       # No colon: unset keeps the default "none"; set to empty omits reasoning_effort.
       HINTS_LLM_REASONING_EFFORT: ${HINTS_LLM_REASONING_EFFORT-none}
+      # Spec 023: the Docker playground's machine, reached over SSH. Unset -> not configured.
+      PLAYGROUND_SSH_HOST: ${PLAYGROUND_SSH_HOST:-}
+      PLAYGROUND_SSH_PORT: ${PLAYGROUND_SSH_PORT:-}
+      PLAYGROUND_SSH_USER: ${PLAYGROUND_SSH_USER:-}
+      PLAYGROUND_SSH_KEY: ${PLAYGROUND_SSH_KEY:-}
+      PLAYGROUND_SSH_HOST_KEY: ${PLAYGROUND_SSH_HOST_KEY:-}
       # Empty: the built-in default (60 s). The e2e stack shortens it so one test need not wait a minute.
       PRESENT_HOST_GRACE_SECONDS: ${PRESENT_HOST_GRACE_SECONDS:-}
     volumes:

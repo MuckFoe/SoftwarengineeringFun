@@ -485,7 +485,7 @@ describe("LearningSessionWindow: joined (FR-9, FR-10, FR-15)", () => {
   it("chat goes over the learning socket", async () => {
     stubServer();
     const socket = await joinWith(activeRecord());
-    const chat = screen.getByRole("complementary", { name: "Chat" });
+    const chat = screen.getByRole("region", { name: "Chat" });
     expect(within(chat).getByText("see you")).toBeTruthy();
     fireEvent.change(within(chat).getByRole("textbox"), { target: { value: "hello" } });
     fireEvent.submit(within(chat).getByRole("textbox").closest("form") as HTMLFormElement);
@@ -566,7 +566,7 @@ describe("LearningSessionWindow: completed and stale (FR-24, FR-26, FR-27)", () 
       true,
     );
 
-    const chat = screen.getByRole("complementary", { name: "Chat" });
+    const chat = screen.getByRole("region", { name: "Chat" });
     expect(await within(chat).findByText("see you")).toBeTruthy();
     expect((within(chat).getByRole("textbox") as HTMLTextAreaElement).disabled).toBe(true);
 

@@ -1,0 +1,118 @@
+/* The terminals of a playground session (spec 023 task 21). The region is square-edged and clips
+   nothing (constitution-ui 12c); the panes inside are the cards. */
+.grid {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 0;
+  block-size: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font: var(--fs-copy-2) / var(--lh-copy-2) var(--font-copy);
+}
+
+.grid:focus-visible {
+  outline: var(--bw-focus) solid var(--focus);
+  outline-offset: calc(-1 * var(--bw-focus));
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4) var(--space-8);
+  padding: var(--space-4) var(--space-12) 0;
+}
+
+/* Long names scroll here, not the page. */
+.tabs {
+  flex: 1 1 calc(var(--space-128) * 2);
+  min-inline-size: 0;
+  overflow-x: auto;
+  white-space: nowrap;
+  /* The tabs' own focus ring and shadow are not cut. */
+  padding: var(--space-8) var(--space-4);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin-inline-start: auto;
+}
+
+.reason {
+  flex-basis: 100%;
+  margin: 0;
+  padding-block-end: var(--space-4);
+  color: var(--text-muted);
+}
+
+/* On the button's line, before it, while there are no tabs. */
+.toolbar[data-empty] .reason {
+  order: -1;
+  flex: 1;
+  padding-block-end: 0;
+}
+
+/* At most two in a row; stacked, and scrolling here, where two do not fit. Two rows fit beside
+   the browser panel at 1024 by 768, one even with a page open in it. */
+.panes {
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-auto-rows: minmax(calc(var(--space-128) * 1.25), 1fr);
+  grid-template-columns: repeat(
+      auto-fit,
+      minmax(min(100%, max(calc(var(--space-128) * 2), calc(50% - var(--space-8)))), 1fr)
+    );
+  gap: var(--space-12);
+  min-block-size: 0;
+  padding: var(--space-8) var(--space-12) var(--space-12);
+  overflow-y: auto;
+}
+
+.panes[data-view="single"] {
+  grid-auto-rows: minmax(var(--space-128), 1fr);
+}
+
+.pane {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+/* Laid out but not shown or reachable: xterm measures its letters wrongly without a box. */
+.pane[hidden] {
+  position: absolute;
+  inset: var(--space-8) var(--space-12) var(--space-12);
+  display: flex;
+  visibility: hidden;
+}
+
+.pane:not([hidden]):last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.caption,
+.closed {
+  margin: 0;
+  padding-inline: var(--space-12);
+  overflow-wrap: anywhere;
+}
+
+.caption {
+  color: var(--text-muted);
+}
+
+.pane[data-current] > .caption {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.terminal {
+  flex: 1;
+  min-block-size: 0;
+}

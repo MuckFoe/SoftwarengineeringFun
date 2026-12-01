@@ -90,6 +90,7 @@ async def test_migrations_applied_twice_apply_once(db: asyncpg.Connection) -> No
         "0015_text_size.sql",
         "0016_rps.sql",
         "0017_sketch.sql",
+        "0018_playground.sql",
     ]
 
 

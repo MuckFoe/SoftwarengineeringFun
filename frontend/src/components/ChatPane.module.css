@@ -4,7 +4,6 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-12);
 }
 
 .list {
@@ -15,13 +14,21 @@
   flex-direction: column;
   gap: var(--space-8);
   margin: 0;
-  padding: 0;
+  /* The inset keeps every bubble clear of the panel's edges at any width. */
+  padding: var(--space-12);
   list-style: none;
 }
 
-/* The bubble itself (square, neutral or accent fill) comes from ui/chat.css. */
+/* The bubble itself comes from ui/chat.css; others' sit left, yours right, neither full width. */
 .group {
   flex: none;
+  align-self: flex-start;
+  box-sizing: border-box;
+  max-width: 88%;
+}
+
+.own {
+  align-self: flex-end;
 }
 
 .header {
@@ -57,14 +64,24 @@
   overflow-wrap: anywhere;
 }
 
+/* A flat band in its own tone across the whole panel: nothing rounded at the panel's edges. */
 .compose {
   position: relative;
   flex: none;
   display: flex;
   flex-direction: column;
   gap: var(--space-8);
-  padding-top: var(--space-12);
-  border-top: 1px solid var(--divider);
+  padding: var(--space-8) var(--space-12) var(--space-12);
+  background: var(--surface-2);
+}
+
+/* Grows with the draft, up to a third of the screen; resized with the panel, not by hand. */
+.compose textarea {
+  max-height: 30vh;
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  field-sizing: content;
+  resize: none;
 }
 
 /* A GIF message: the image and its credit, in the text's place (spec 007 FR-11). */
@@ -107,10 +124,10 @@
 /* The GIF picker, opened above the compose form beside its button. */
 .picker {
   position: absolute;
-  right: 0;
+  right: var(--space-12);
   bottom: 100%;
   z-index: 10;
-  max-width: 100%;
+  max-width: calc(100% - 2 * var(--space-12));
   margin-bottom: var(--space-8);
   padding: var(--space-12);
   box-sizing: border-box;

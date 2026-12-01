@@ -139,8 +139,8 @@ export interface KeycloakState {
 // PW_KEEP_STACK=1 support. The api container bakes the rotated client secret and the db
 // volume bakes the db password, so rotation cannot be combined with a kept stack. Design:
 // reuse (no rotation, no user re-creation) only when .env + .keycloak-state.json exist, the
-// api answers, Keycloak's current client secret equals the one in .env and every test user
-// exists; then build/up only if the fingerprint of the compose inputs changed. Otherwise
+// api answers, Keycloak's current client secret equals the one in .env, every test user
+// exists and .env holds the playground machine's current keys; then build/up only if the fingerprint of the compose inputs changed. Otherwise
 // `down -v` and do the full plain setup (and still skip the build when the fingerprint
 // is unchanged and the images exist).
 const FINGERPRINT_FILE = path.join(import.meta.dirname, ".stack-fingerprint");
@@ -169,6 +169,36 @@ function readFingerprint(): string | null {
   return existsSync(FINGERPRINT_FILE) ? readFileSync(FINGERPRINT_FILE, "utf8").trim() : null;
 }
 
+// Spec 023: docker-compose.test.yml's playground machine. Its keys change when its container is
+// recreated, so they are read again on every run.
+const PLAYGROUND_STATE = path.join(REPO_ROOT, "backend", "tests", "playground-machine", ".state");
+
+function startPlaygroundMachine(): void {
+  execFileSync(path.join(REPO_ROOT, "scripts", "playground-test-keys.sh"), { stdio: "inherit" });
+  // Only this service: the passwords below belong to others in the file, which stay untouched.
+  execFileSync(
+    "docker",
+    ["compose", "-f", "docker-compose.test.yml", "up", "-d", "--build", "--wait", "--no-deps", "playground-machine"],
+    { cwd: REPO_ROOT, stdio: "inherit", env: { TEST_DB_PASSWORD: "x", ...process.env } },
+  );
+}
+
+/** The five settings as .env lines; the api reaches the machine as it does Keycloak. */
+function playgroundEnv(): string[] {
+  const key = readFileSync(path.join(PLAYGROUND_STATE, "client_ed25519_key"));
+  const hostKey = readFileSync(
+    path.join(PLAYGROUND_STATE, "machine", "ssh_host_ed25519_key.pub"),
+    "utf8",
+  );
+  return [
+    `PLAYGROUND_SSH_HOST=host.docker.internal`,
+    `PLAYGROUND_SSH_PORT=${process.env.TEST_PLAYGROUND_SSH_PORT ?? "58422"}`,
+    `PLAYGROUND_SSH_USER=playground`,
+    `PLAYGROUND_SSH_KEY=${key.toString("base64")}`,
+    `PLAYGROUND_SSH_HOST_KEY=${hostKey.trim()}`,
+  ];
+}
+
 async function canReuseStack(token: string): Promise<boolean> {
   try {
     const envPath = path.join(REPO_ROOT, ".env");
@@ -178,6 +208,9 @@ async function canReuseStack(token: string): Promise<boolean> {
     if (!readFileSync(envPath, "utf8").includes("PRESENT_HOST_GRACE_SECONDS=")) return false;
     // An .env from before hints (spec 020): rebuild once so the api gets HINTS_LLM_*.
     if (!readFileSync(envPath, "utf8").includes("HINTS_LLM_BASE_URL=")) return false;
+    // Missing or older playground settings (spec 023): the machine has other keys now.
+    const envLines = readFileSync(envPath, "utf8").split("\n");
+    if (!playgroundEnv().every((line) => envLines.includes(line))) return false;
     const envSecret = /^OIDC_CLIENT_SECRET=(.*)$/m.exec(readFileSync(envPath, "utf8"))?.[1];
     const client = await clientUuid(token);
     const current = (await (await adminFetch(token, `/clients/${client}/client-secret`)).json()) as {
@@ -220,6 +253,7 @@ export default async function globalSetup(): Promise<void> {
     throw new Error("set TEST_KEYCLOAK_ADMIN_PASSWORD (the running test Keycloak's admin password)");
   }
   const token = await adminToken();
+  startPlaygroundMachine();
   const keep = process.env.PW_KEEP_STACK === "1";
   let skipBuild = false;
   if (!keep && existsSync(FINGERPRINT_FILE)) {
@@ -288,6 +322,7 @@ export default async function globalSetup(): Promise<void> {
     `HINTS_LLM_MODEL=fake-model`,
     `HINTS_LLM_TIMEOUT_SECONDS=3`,
     `HINTS_LLM_COLD_TIMEOUT_SECONDS=6`,
+    ...playgroundEnv(),
     "",
   ].join("\n");
   writeFileSync(path.join(REPO_ROOT, ".env"), env);

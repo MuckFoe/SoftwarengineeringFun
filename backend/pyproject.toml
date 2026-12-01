@@ -12,6 +12,8 @@ dependencies = [
     "httpx",
     "markdown-it-py",
     "chess>=1.11.2",
+    "asyncssh>=2.24.2",
+    "websockets",
 ]
 
 [dependency-groups]
@@ -35,3 +37,4 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "ASYNC"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
+markers = ["slow: restarts or resets a whole service"]

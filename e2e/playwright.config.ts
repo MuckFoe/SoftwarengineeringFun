@@ -23,13 +23,15 @@ const HUB_URL = (process.env.HUB_URL ?? "http://localhost:18080").replace(/\/$/,
 const HUB_SPECS = [/\/hub[^/]*\.spec\.ts$/, /\/(session|collab|chat|problems)\.spec\.ts$/];
 
 // PW_WORKERS=<n> (default 8; PW_WORKERS=1 gives one serial project): spec files run in parallel
-// across n workers. Two groups of specs touch state that is global to the shared stack and so
+// across n workers. Three groups of specs touch state that is global to the shared stack and so
 // get their own project:
 //   "giphy": the fake GIPHY is one process with one request log and an on/off switch; these
 //     reset, switch and read it (and so does the GIF screen of the look matrix). One worker,
 //     listed first so it takes a worker at once and runs from the start alongside "default", since they conflict only with each other.
+//   "playground": the Docker playground has one machine and one connected session (spec 023
+//     FR-6). One worker, listed early for the same reason.
 //   "last": wall-clock latency and the presentation library's exact global list; they run
-//     alone after everything else. It is the teardown of both other projects, so it also runs
+//     alone after everything else. It is the teardown of the other projects, so it also runs
 //     when they have failures.
 // Spec files that reset or read stored preferences use their own accounts (fixtures
 // resetPreferences / workerUser), so they run in "default" with the rest.
@@ -43,9 +45,14 @@ const GIPHY_SPECS: RegExp[] = [
   // warming-up screen (matrix-gif.spec.ts) uses it too.
   /\/hints\.spec\.ts$/,
 ];
+const PLAYGROUND_SPECS: RegExp[] = [
+  /\/playground[^/]*\.spec\.ts$/,
+  /\/audi\/matrix-playground\.spec\.ts$/,
+];
 const LAST_SPECS: RegExp[] = [
   // Wall-clock p95 latency: any concurrent load skews it.
   /\/latency\.spec\.ts$/,
+  /\/playground-latency\.spec\.ts$/,
   // The presentation library is one global list; AC-1/AC-2 assert its exact content.
   /\/present-library\.spec\.ts$/,
   // Five participants drawing nonstop for 30 s (spec 022 AC-21): the CPU load it makes
@@ -76,8 +83,15 @@ export default defineConfig({
       ? [
           { name: "giphy", testMatch: GIPHY_SPECS, workers: 1, teardown: "last" },
           {
+            name: "playground",
+            testMatch: PLAYGROUND_SPECS,
+            testIgnore: LAST_SPECS,
+            workers: 1,
+            teardown: "last",
+          },
+          {
             name: "default",
-            testIgnore: [NON_HUB, ...GIPHY_SPECS, ...LAST_SPECS],
+            testIgnore: [NON_HUB, ...GIPHY_SPECS, ...PLAYGROUND_SPECS, ...LAST_SPECS],
             teardown: "last",
           },
           { name: "last", testMatch: LAST_SPECS, workers: 1 },

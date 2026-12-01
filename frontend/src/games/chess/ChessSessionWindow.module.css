@@ -43,7 +43,7 @@
   min-width: 0;
 }
 
-/* One screen, no page scroll: board | seats, controls, moves | chat, each filling the height. */
+/* One screen, no page scroll: board | seats, controls, moves, each filling the height. The chat is the window's inspector. */
 .layout {
   display: flex;
   gap: var(--space-16);
@@ -99,16 +99,6 @@
   overflow: auto;
 }
 
-.chat {
-  width: 20rem;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--surface-2);
-  border-radius: var(--radius-card);
-  overflow: hidden;
-}
-
 .frozen {
   border: 0;
   margin: 0;
@@ -134,22 +124,13 @@
     height: 100cqw;
   }
 
-  .side,
-  .chat {
+  .side {
     width: auto;
-  }
-
-  .chat {
-    min-height: 20rem;
   }
 }
 
 @media (min-width: 768px) and (max-width: 1199px) {
   .side {
     width: 14rem;
-  }
-
-  .chat {
-    width: 16rem;
   }
 }

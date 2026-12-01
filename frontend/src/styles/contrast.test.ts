@@ -336,3 +336,93 @@ describe.each(APPEARANCES)("sketch colours on the board in %s appearance (spec 0
     });
   }
 });
+
+// Spec 023 task 9 (AC-32; NFR-8): the terminal colours, read from tokens at runtime by xterm.
+// Surface, text and cursor are aliases of app tokens; selection and the 16 terminal colours are
+// literals per appearance. Text on the background reaches 4.5:1, also inside a selection (a
+// translucent tint). The 12 chromatic colours and the two greys (white, bright black) reach 3:1.
+// Black and bright white are not held to it: programs use them mainly as fills.
+const TERM_ALIASES = ["--term-bg", "--term-fg", "--term-cursor"];
+const TERM_HUES = ["red", "green", "yellow", "blue", "magenta", "cyan"];
+const TERM_NAMES = ["black", ...TERM_HUES, "white"];
+const TERM_ANSI = [...TERM_NAMES, ...TERM_NAMES.map((c) => `bright-${c}`)].map(
+  (c) => `--term-${c}`,
+);
+const TERM_TEXT = TERM_ANSI.filter((n) => n !== "--term-black" && n !== "--term-bright-white");
+const termAlias = (name: string): Colour => {
+  const target = /^var\((--[\w-]+)\)$/.exec(ROOT_TOKENS.get(name) ?? "")?.[1];
+  return target ?? "";
+};
+const TERM_PAIRS: Pair[] = [
+  {
+    name: "terminal text on background",
+    kind: "text",
+    fg: termAlias("--term-fg"),
+    bg: termAlias("--term-bg"),
+  },
+  {
+    name: "terminal text on selection",
+    kind: "text",
+    fg: termAlias("--term-fg"),
+    bg: square("--term-selection"),
+    base: termAlias("--term-bg"),
+  },
+  {
+    name: "terminal cursor on background",
+    kind: "ui",
+    fg: termAlias("--term-cursor"),
+    bg: termAlias("--term-bg"),
+  },
+  ...TERM_TEXT.map(
+    (name): Pair => ({
+      name: `${name} on terminal background`,
+      kind: "ui",
+      fg: square(name),
+      bg: termAlias("--term-bg"),
+    }),
+  ),
+];
+
+describe("terminal tokens (spec 023 task 9)", () => {
+  it("declares background, text and cursor as aliases, following the appearance", () => {
+    for (const name of TERM_ALIASES)
+      expect([name, ROOT_TOKENS.get(name)]).toEqual([
+        name,
+        expect.stringMatching(/^var\(--[\w-]+\)$/),
+      ]);
+  });
+
+  it("declares selection and all 16 colours in light, explicit light and dark", () => {
+    expect(TERM_ANSI).toHaveLength(16);
+    expect(TERM_TEXT).toHaveLength(14);
+    for (const name of ["--term-selection", ...TERM_ANSI]) {
+      // Selection is translucent, so the text under it stays visible.
+      const hex = name === "--term-selection" ? /^#[0-9a-f]{8}$/i : /^#[0-9a-f]{6}$/i;
+      expect([name, ROOT_TOKENS.get(name)]).toEqual([name, expect.stringMatching(hex)]);
+      expect([name, LIGHT_TOKENS.get(name)]).toEqual([name, ROOT_TOKENS.get(name)]);
+      expect([name, DARK_TOKENS.get(name)]).toEqual([name, expect.stringMatching(hex)]);
+    }
+  });
+
+  it("keeps the 16 colours distinct in each appearance", () => {
+    for (const block of [ROOT_TOKENS, DARK_TOKENS])
+      expect(new Set(TERM_ANSI.map((n) => block.get(n))).size).toBe(16);
+  });
+
+  it("the Keycloak theme copy declares the same terminal tokens", () => {
+    const collab = readFileSync(
+      join(process.cwd(), "..", "keycloak-theme/collab/login/resources/css/collab.css"),
+      "utf8",
+    );
+    for (const name of [...TERM_ALIASES, "--term-selection", ...TERM_ANSI])
+      expect([name, collab.includes(`${name}:`)]).toEqual([name, true]);
+  });
+});
+
+describe.each(APPEARANCES)("terminal colours in %s appearance (spec 023 AC-32)", (a) => {
+  for (const pair of TERM_PAIRS) {
+    it(`${pair.name} >= ${THRESHOLD[pair.kind]}:1`, () => {
+      expect(evaluatePair(pair, a).ratio).toBeGreaterThanOrEqual(THRESHOLD[pair.kind]);
+    });
+  }
+});

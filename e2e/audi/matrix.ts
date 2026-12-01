@@ -14,8 +14,19 @@ import {
   resetPreferences,
   type RpsPiece,
   signIn,
+  sql,
   workerUser,
 } from "../fixtures";
+import {
+  cleanMachine,
+  connectMachine,
+  createPlaygroundSession,
+  joinAsGuest,
+  machineRun,
+  runCommand,
+  startSession,
+} from "../playground-harness";
+import type { KeycloakState } from "../global-setup";
 import { expectReducedMotion } from "./checks";
 
 export type Users = Record<string, { username: string; password: string }>;
@@ -631,6 +642,168 @@ export const SCREENS: Screen[] = [
     async open(page) {
       await page.goto(appUrl("/api/auth/login?next=%2F"));
       await expect(page.getByRole("heading", { name: "Sign in to your account" })).toBeVisible();
+    },
+  },
+];
+
+/** Marks a playground session stale in the stack's database, as the stale check would. */
+export function markPlaygroundStale(invite: string): void {
+  if (!/^[\w-]+$/.test(invite)) throw new Error(`unexpected invite id ${invite}`);
+  sql(
+    `update playground_session set stale_at = now() where id = ` +
+      `(select session_id from playground_invite where invite_id = '${invite}')`,
+  );
+}
+
+/** The connected session all playground screens share: the machine, four terminals, one page. */
+let playground: Promise<string> | undefined;
+
+/**
+ * Connects a session and opens four terminals with output, once; the session then lives without
+ * anyone in it (its terminals close after 15 minutes). Returns its invite.
+ */
+function playgroundSession(page: Page): Promise<string> {
+  playground ??= preparePlayground(page);
+  return playground;
+}
+
+async function preparePlayground(page: Page): Promise<string> {
+  const browser = page.context().browser();
+  if (!browser) throw new Error("no browser");
+  cleanMachine();
+  // A page of its own: the checks read it too, and nginx's default has low-contrast links.
+  machineRun(`docker run -d --name static-page -p 8080:80 nginx:alpine-slim sh -c \
+    "echo '<h1>A page from a container</h1>' > /usr/share/nginx/html/index.html; exec nginx -g 'daemon off;'"`);
+  const keycloak = JSON.parse(
+    readFileSync(path.join(REPO_ROOT, "e2e/.keycloak-state.json"), "utf-8"),
+  ) as KeycloakState;
+  const { context, page: admin, invite } = await startSession(browser, keycloak);
+  await connectMachine(admin, invite);
+  for (let n = 1; n <= PLAYGROUND_TERMINALS; n++) {
+    await admin.getByRole("button", { name: "Open terminal" }).click();
+    const terminal = admin.getByRole("tabpanel", { name: `Terminal ${n}`, exact: true });
+    await expect(terminal.locator(".xterm-rows")).toContainText("$");
+    await runCommand(terminal, "docker ps");
+    await expect(terminal.locator(".xterm-rows")).toContainText("static-page");
+  }
+  await context.close();
+  return invite;
+}
+
+const PLAYGROUND_TERMINALS = 4;
+
+/** Signed in as the admin, in the shared session (or `invite`). */
+async function openPlayground(page: Page, users: Users, invite?: string): Promise<void> {
+  const admin = user(users, "admin1");
+  const shared = invite ?? (await playgroundSession(page));
+  await signIn(page, admin.username, admin.password);
+  await page.goto(appUrl(`/playground/s/${shared}`));
+}
+
+const playgroundTerminal = (page: Page, n: number) =>
+  page.getByRole("tabpanel", { name: `Terminal ${n}`, exact: true }).locator(".xterm-rows");
+
+async function openSideBySide(page: Page): Promise<void> {
+  await page.getByRole("radio", { name: "Side by side" }).click();
+  for (let n = 1; n <= PLAYGROUND_TERMINALS; n++) {
+    await expect(playgroundTerminal(page, n)).toContainText("static-page");
+  }
+}
+
+/**
+ * Spec 023 task 49: the playground's screens. Apart from SCREENS because they share one machine,
+ * so they run in the playwright config's "playground" project (matrix-playground.spec.ts).
+ */
+export const PLAYGROUND_SCREENS: Screen[] = [
+  {
+    name: "playground sessions",
+    lowerBound: 1024,
+    async open(page, _request, users) {
+      const admin = user(users, "admin1");
+      await playgroundSession(page);
+      await signIn(page, admin.username, admin.password, "/playground");
+      await expect(page.getByRole("table", { name: "Playground sessions" })).toBeVisible();
+      await expect(page.getByRole("banner").getByText(/is connected to the/)).toBeVisible();
+    },
+  },
+  {
+    name: "playground event record",
+    lowerBound: 1024,
+    async open(page, _request, users) {
+      const admin = user(users, "admin1");
+      await playgroundSession(page);
+      await signIn(page, admin.username, admin.password, "/playground");
+      await page.getByRole("tab", { name: "Event record" }).click();
+      const record = page.getByRole("list", { name: "Event record" });
+      await expect(record.getByRole("listitem").first()).toBeVisible();
+    },
+  },
+  {
+    name: "playground session, four terminals",
+    lowerBound: 1024,
+    async open(page, _request, users) {
+      await openPlayground(page, users);
+      await openSideBySide(page);
+    },
+  },
+  {
+    name: "playground session, browser view",
+    lowerBound: 1024,
+    async open(page, _request, users) {
+      await openPlayground(page, users);
+      await page.getByRole("button", { name: "8080 static-page" }).click();
+      await expect(
+        page.frameLocator("iframe").getByRole("heading", { name: "A page from a container" }),
+      ).toBeVisible();
+      await expect(playgroundTerminal(page, 1)).toContainText("static-page");
+    },
+  },
+  {
+    name: "playground session, manage dialog",
+    lowerBound: 1024,
+    async open(page, _request, users) {
+      await openPlayground(page, users);
+      await page.getByRole("button", { name: "Manage", exact: true }).click();
+      await expect(page.getByRole("dialog", { name: "Manage session" })).toBeVisible();
+    },
+  },
+  {
+    name: "playground session, not connected",
+    lowerBound: 1024,
+    async open(page, _request, users) {
+      const admin = user(users, "admin1");
+      await signIn(page, admin.username, admin.password);
+      await page.goto(appUrl(`/playground/s/${await createPlaygroundSession(page.request)}`));
+      await expect(page.getByRole("button", { name: "Connect", exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Open terminal" })).toBeDisabled();
+    },
+  },
+  {
+    name: "playground session, stale",
+    lowerBound: 1024,
+    async open(page, _request, users) {
+      const admin = user(users, "admin1");
+      await signIn(page, admin.username, admin.password);
+      const invite = await createPlaygroundSession(page.request);
+      markPlaygroundStale(invite);
+      await page.goto(appUrl(`/playground/s/${invite}`));
+      await expect(page.getByRole("button", { name: "Reactivate" })).toBeVisible();
+    },
+  },
+  {
+    name: "playground session, guest joining",
+    lowerBound: 1024,
+    async open(page) {
+      await page.goto(appUrl(`/playground/s/${await playgroundSession(page)}`));
+      await expect(page.getByLabel("Your name")).toBeVisible();
+    },
+  },
+  {
+    name: "playground session, guest watching",
+    lowerBound: 1024,
+    async open(page) {
+      await joinAsGuest(page, await playgroundSession(page), "Grace");
+      await expect(playgroundTerminal(page, 1)).toContainText("static-page");
     },
   },
 ];

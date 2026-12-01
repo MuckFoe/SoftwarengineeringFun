@@ -89,6 +89,12 @@ services:
       HINTS_LLM_COLD_TIMEOUT_SECONDS: ${HINTS_LLM_COLD_TIMEOUT_SECONDS:-}
       # No colon: unset keeps the default "none"; set to empty omits reasoning_effort.
       HINTS_LLM_REASONING_EFFORT: ${HINTS_LLM_REASONING_EFFORT-none}
+      # Spec 023: the Docker playground's machine, reached over SSH. Unset -> not configured.
+      PLAYGROUND_SSH_HOST: ${PLAYGROUND_SSH_HOST:-}
+      PLAYGROUND_SSH_PORT: ${PLAYGROUND_SSH_PORT:-}
+      PLAYGROUND_SSH_USER: ${PLAYGROUND_SSH_USER:-}
+      PLAYGROUND_SSH_KEY: ${PLAYGROUND_SSH_KEY:-}
+      PLAYGROUND_SSH_HOST_KEY: ${PLAYGROUND_SSH_HOST_KEY:-}
     volumes:
       # Spec 015: brand assets (fonts, icons, logo, brand.css), served unauthenticated at /brand/.
       - ${BRAND_DIR:-./brand-assets}:/app/brand-assets:ro

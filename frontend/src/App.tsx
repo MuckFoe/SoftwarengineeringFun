@@ -11,6 +11,8 @@ import { NotFound } from "./pages/NotFound";
 import { ProblemsWindow } from "./pages/ProblemsWindow";
 import { ProfileWindow } from "./pages/ProfileWindow";
 import { SessionWindow } from "./pages/SessionWindow";
+import { PlaygroundSessionWindow } from "./playground/PlaygroundSessionWindow";
+import { PlaygroundWindow } from "./playground/PlaygroundWindow";
 import { PresentSessionWindow } from "./present/PresentSessionWindow";
 import { PresentWindow } from "./present/PresentWindow";
 import { ShortcutList } from "./shortcuts/ShortcutList";
@@ -77,6 +79,8 @@ function AppShell() {
         <Route path="/games" element={<GamesWindow />} />
         <Route path="/games/chess/s/:invite" element={<ChessSessionWindow />} />
         <Route path="/games/rps/s/:invite" element={<RpsSessionWindow />} />
+        <Route path="/playground" element={<PlaygroundWindow />} />
+        <Route path="/playground/s/:invite" element={<PlaygroundSessionWindow />} />
         <Route path="/profile" element={<ProfileWindow />} />
         <Route path="*" element={<NotFound />} />
       </Routes>

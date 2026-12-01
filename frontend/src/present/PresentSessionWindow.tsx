@@ -16,7 +16,8 @@ import type { ChatMessage } from "../api/types";
 import { useMe } from "../auth/useMe";
 import { BASE } from "../base";
 import { type SendResult, useChat } from "../chat/useChat";
-import { ChatPane } from "../components/ChatPane";
+import { ChatColumn, startsNarrow, useChatDock } from "../components/ChatColumn";
+import type { ChatPaneProps } from "../components/ChatPane";
 import { NotFound } from "../pages/NotFound";
 import { AppHeader } from "../ui/AppHeader";
 import { Banner } from "../ui/Banner";
@@ -26,9 +27,9 @@ import { Hud } from "../ui/Hud";
 import { SignedInMark } from "../ui/Icon";
 import { InlineMessage } from "../ui/InlineMessage";
 import { CopyInviteButton } from "../ui/InviteLink";
-import { Inspector } from "../ui/Panels";
 import { Popover } from "../ui/Popover";
 import { TextField } from "../ui/TextField";
+import { usePinned } from "../ui/usePinned";
 import { Window } from "../ui/Window";
 import type { FrameLink } from "./frameLink";
 import { PresentationFrame, type StrokeStart } from "./PresentationFrame";
@@ -328,16 +329,14 @@ export function PresentSessionWindow({ createSocket, createLink }: Props) {
           dispatch={dispatch}
           createLink={createLink}
           toolbarEnd={toolbarEnd}
-          chat={
-            <ChatPane
-              messages={chat.messages}
-              readOnly={false}
-              send={chat.send}
-              canRemove={chat.canRemove}
-              remove={removeMessage}
-              gifs={{ invite, provider: socket, sendGif: chat.sendGif }}
-            />
-          }
+          chat={{
+            messages: chat.messages,
+            readOnly: false,
+            send: chat.send,
+            canRemove: chat.canRemove,
+            remove: removeMessage,
+            gifs: { invite, provider: socket, sendGif: chat.sendGif },
+          }}
         />
         {hud && <Hud key={hud.key} message={hud.message} />}
       </>
@@ -385,15 +384,13 @@ export function PresentSessionWindow({ createSocket, createLink }: Props) {
             )}
           </Banner>
         }
-        chat={
-          <ChatPane
-            messages={staleChat}
-            readOnly
-            send={() => Promise.resolve<SendResult>("session_stale")}
-            canRemove={chat.canRemove}
-            remove={removeMessage}
-          />
-        }
+        chat={{
+          messages: staleChat,
+          readOnly: true,
+          send: () => Promise.resolve<SendResult>("session_stale"),
+          canRemove: chat.canRemove,
+          remove: removeMessage,
+        }}
       />
     );
   }
@@ -480,7 +477,7 @@ interface LiveSessionProps {
   dispatch(action: Action): void;
   createLink?(iframe: HTMLIFrameElement): FrameLink;
   toolbarEnd: ReactNode;
-  chat: ReactNode;
+  chat: ChatPaneProps;
 }
 
 /** A joined session: wires the controls, keys and frame reports to the socket. */
@@ -627,7 +624,7 @@ interface SessionViewProps {
   createLink?(iframe: HTMLIFrameElement): FrameLink;
   toolbarEnd: ReactNode;
   banner?: ReactNode;
-  chat: ReactNode;
+  chat: ChatPaneProps;
   onStep?(key: string): void;
   onToggleDrawing?(): void;
   onClear?(): void;
@@ -637,6 +634,9 @@ interface SessionViewProps {
   onStrokeStart?(stroke: StrokeStart): void;
   onStrokePoints?(id: string, points: [number, number][]): void;
 }
+
+/** The participants panel's smallest height, px. */
+const PEOPLE_MIN_PX = 64;
 
 const noop = () => {};
 
@@ -651,6 +651,9 @@ function SessionView(props: SessionViewProps) {
   // The frame loads once at the place shown when it first appears; later places go over the bridge.
   const [src] = useState(() => frameUrl(invite, place.slide));
   const [menuOpen, setMenuOpen] = useState(false);
+  const dock = useChatDock();
+  const [narrow] = useState(startsNarrow);
+  const [peoplePinned, setPeoplePinned] = usePinned("people", !narrow);
   const live = !stale && available;
   const others = participants.filter((p) => p.id !== youId);
 
@@ -721,33 +724,44 @@ function SessionView(props: SessionViewProps) {
       }
       banner={props.banner}
       inspector={
-        <Inspector open label="Participants and chat">
-          <div className={styles.inspector}>
-            <section className={styles.people} aria-labelledby="present-people-title">
-              <h2 id="present-people-title" className={styles.sectionTitle}>
-                Participants
-              </h2>
-              <ul aria-label="Participants" className={styles.presence}>
-                {participants.map((p) => (
-                  <li key={p.id} className={styles.person}>
-                    <span
-                      data-swatch
-                      data-v2-exempt
-                      className={styles.swatch}
-                      style={{ background: strokeColor(p.color) }}
-                      aria-hidden="true"
-                    />
-                    {p.name}
-                    {(p.signed_in || (host?.id === p.id && host.signed_in)) && <SignedInMark />}
-                    {host?.id === p.id && <span className={styles.tag}> (host)</span>}
-                    {youId === p.id && <span className={styles.tag}> (you)</span>}
-                  </li>
-                ))}
-              </ul>
-            </section>
-            <div className={styles.chat}>{props.chat}</div>
-          </div>
-        </Inspector>
+        <ChatColumn
+          chat={{ ...props.chat, visible: dock.pin.pinned }}
+          {...dock}
+          top={{
+            title: "Participants",
+            icon: "people",
+            minHeight: PEOPLE_MIN_PX,
+            pinned: peoplePinned,
+            onPinnedChange: setPeoplePinned,
+            children: (
+              <section
+                aria-label="Participants"
+                // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrollable region must be reachable by keyboard.
+                tabIndex={0}
+                className={styles.people}
+                data-fit-content=""
+              >
+                <ul aria-label="Participants" className={styles.presence}>
+                  {participants.map((p) => (
+                    <li key={p.id} className={styles.person}>
+                      <span
+                        data-swatch
+                        data-v2-exempt
+                        className={styles.swatch}
+                        style={{ background: strokeColor(p.color) }}
+                        aria-hidden="true"
+                      />
+                      {p.name}
+                      {(p.signed_in || (host?.id === p.id && host.signed_in)) && <SignedInMark />}
+                      {host?.id === p.id && <span className={styles.tag}> (host)</span>}
+                      {youId === p.id && <span className={styles.tag}> (you)</span>}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ),
+          }}
+        />
       }
     >
       <div className={styles.main}>
