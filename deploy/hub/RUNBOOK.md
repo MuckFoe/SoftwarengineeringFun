@@ -313,9 +313,9 @@ It asks for an admin's session cookie and doesn't show it: the value of
 `encoded` sends the hub paths with encoded slashes (`%2f`), as a hostile
 container page could. Without a rule, Caddy decodes such a path before it picks
 a route: `/collab/api/playground/view/T/..%2f..%2f..%2f..%2f..%2fauth/x` goes to
-Keycloak (confirmed with Caddy 2 on 2026-11-30). **Before the browser view is
-used**, the hub repo's `caddy/apps/collab.caddy` needs this above its
-`handle /collab/*` block; then reload Caddy:
+Keycloak (confirmed with Caddy 2 on 2026-11-30). The hub repo's
+`caddy/apps/collab.caddy` therefore has this above its `handle /collab/*` block
+(in place since 2026-12-01; `bin/reload` applies a change):
 
 ```
 @collab-dots `{http.request.orig_uri.path}.startsWith("/collab/") && {http.request.orig_uri.path}.matches("(^|[/\\\\])[.][.]([/\\\\]|$)")`
