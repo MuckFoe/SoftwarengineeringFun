@@ -52,7 +52,7 @@ services:
   # lets a caller behind a different hostname (the api container, via host.docker.internal)
   # still reach the token/userinfo/jwks endpoints at the host it actually used.
   keycloak:
-    image: quay.io/keycloak/keycloak:26.4
+    image: quay.io/keycloak/keycloak:26.8.3
     command: ["start-dev", "--import-realm"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${TEST_KEYCLOAK_ADMIN_USER:-admin}
@@ -67,8 +67,10 @@ services:
     ports:
       - "127.0.0.1:${TEST_KEYCLOAK_PORT:-58180}:8080"
     healthcheck:
-      # The image has no curl; ask the management port's readiness probe over bash.
-      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      # The image has no curl; ask the management port's readiness probe over bash. Since 26.8
+      # ready is UP while the realm import still runs and the main port answers 503, so the
+      # check also waits for the main port.
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3 && exec 4<>/dev/tcp/127.0.0.1/8080 && printf 'GET /realms/master HTTP/1.0\\r\\n\\r\\n' >&4 && head -n 1 <&4 | grep -q ' 200 '"]
       interval: 2s
       timeout: 3s
       retries: 60
